@@ -171,17 +171,17 @@ Current limitation: A scraped picture is saved as the cover, no matter which typ
 
 ### Sync
 
-Actions → Sync to other folder... copies the open folder (the master) into another folder, one way. Either side can be ES-DE or a legacy layout. Systems pair by folder name, else by type (`megadrive` and `genesis` are two types and are not paired). A progress bar shows the analysis (cancel any time). A review lists each system's counts, the problems, and how many games only the target has; a Details button per system lists every game with what would change, before anything is written.
+Actions → Sync to other folder... copies the open folder into another folder, one way. Either side can be ES-DE or a legacy layout. Two-way merge is not planned: I don’t want to design rules for which side wins per field, and I assume the library is the user’s only copy, so I do not want to delete.
 
-- **Copied:** the ROMs (when the target's ROM folder is another folder; sizes are compared), `name`, `genre`, `rating`, `players`, `developer`, `publisher`, `releasedate`, `desc`, `region`, and the cover and video (compared by size, then MD5).
-- **Stays per device:** favorite, hidden, kid game, play count, last played, and every child the editor does not know.
-- **Never removed:** games only the target has are listed and kept.
-- **Media** is copied byte for byte. ES-DE reads only `jpg`, `png` and `webp` covers, so other pictures become PNG on the way in; a video ES-DE cannot play is skipped and listed. Converted covers are copied only when missing.
+Systems pair by folder name, or by type (`megadrive` and `genesis` are two types and are not paired). A progress bar shows the analysis (cancel at any time). A review lists each system's counts, problems, and how many games only the target has; a Details button per system lists every game and what would change before anything is written. An absolute `<path>` (RetroPie) or a folder ROM cannot be matched safely, so I list it as a problem (I do not guess).
+
+Only fields that describe the game are copied. Favorite, hidden, kid game, play count, etc. belong to a device and are untouched.
+
+Media is copied byte for byte, not converted, because a second sync would see every converted cover as changed. Only when the target is ES-DE and cannot read the picture's format is the cover converted to PNG, and only if the target has no cover yet.
 
 Pitfalls:
 
 - Stop EmulationStation on the target first: it rewrites its gamelists on exit.
-- Games match by ROM path. RetroPie-style absolute `<path>` values do not match and are listed.
 - Folder ROMs (ScummVM and the like) are not synced: they are listed, and their ROM folder is not copied. Fields and media of a folder ROM that the target already lists are still updated.
 - Android over MTP is not a file path on Windows: use a card reader, a share, or a local copy. ES-DE on Android often keeps app data in internal storage and ROMs on the SD card; both must be reachable from the PC.
 - Screenshots, marquees, and other ES-DE media types aren't synced yet.

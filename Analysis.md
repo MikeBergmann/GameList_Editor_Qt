@@ -18,15 +18,19 @@ Some stuff to make my life easier:
 
 ## Gamelist
 
-The original code loaded and saved `gamelist.xml` several times through one shared TXMLDocument. Additionally, Widgets held the state (e.g., by holding raw TGame* pointers) that should have been in a model. This was redesigned to Gamelist as the data layer for one emulator system's `gamelist.xml`.
+The original code loaded and saved `gamelist.xml` several times through one shared TXMLDocument. Additionally, Widgets held the state (e.g., by holding raw TGame* pointers) that should have been in a model. I redesigned this as Gamelist, the data layer for one emulator system’s `gamelist.xml`.
 
-The QDomDocument decision: I'm designing it to hold my gamelists, which are typically a few dozen of homebrew and legal available ROM-based games per system. Not tens of thousands and definitely not a full MAME set. So QDomDocument is fine here. Additionally, Qt dropped SAX with Qt6, and the nearest available replacement in Qt6 is QXmlStreamReader/QXmlStreamWriter, which I'm not getting warm with. Given we want to access a random game by index and edit/save that one node, QDomDocument should be the correct choice. Additionally: each edit change that element in place. Other Elements survive a save untouched. A stream writer would have to know every element to write the file back.
+The QDomDocument decision: I’m designing it to hold my gamelists, which are typically a few dozen of homebrew and legally available ROM-based games per system. Not tens of thousands and definitely not a full MAME set. So QDomDocument is fine here. Additionally, Qt dropped SAX with Qt6, and the nearest available replacement in Qt6 is QXmlStreamReader/QXmlStreamWriter, which I’m not getting warm with. Given we want to access a random game by index and edit/save that one node, QDomDocument should be the correct choice.
+
+Another advantage of QDomDocument is that each edit changes the element in place and leaves all other elements untouched. A stream writer would have to know every element to write the file back. The disadvantage is that each save rewrites and therefore re-indents the whole file, but this is something that your frontend will do anyway. 
+
+The design is fast for my dozens of games, but if you have a large library and maybe use the Android build (which may have a real SD card), please check performance.
 
 Regarding media links: I resolve media links to the actual path on disk instead of relying on the link. This is done because:
 
 - Linux is case-sensitive, and game lists often come from Windows, which has a case-insensitive filesystem.
-- In the future, I want to support ES-DE game lists, which don't rely on `<image>` links. It finds media by convention, as `downloaded_media/<system>/<type>/<romname>.<ext>`. This allows me to implement a better resolver.
-- I plan to implement an on-click repair of invalid media links, if possible, to rewrite the link from the resolved path.
+- I support ES-DE game lists, which don’t rely on `<image>` links. It finds media by convention, as `downloaded_media/<system>/<type>/<romname>.<ext>`. This allows me to implement a better resolver.
+- Link existing media already re-links an empty or dead link to a file named after the ROM. Rewriting a link whose case is wrong from the resolved path (on click) is still planned.
 
 Other Design decisions:
 
