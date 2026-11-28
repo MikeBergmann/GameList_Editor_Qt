@@ -9,6 +9,8 @@
 #include "QtPrinters.h"
 #include "ScrapeController.h"
 #include "SettingsController.h"
+#include "Systems.h"
+#include "SyncController.h"
 
 #include <gtest/gtest.h>
 
@@ -17,6 +19,7 @@
 #include <QEventLoop>
 #include <QImage>
 #include <QSettings>
+#include <QTemporaryDir>
 #include <QTimer>
 
 #include <functional>
@@ -1032,6 +1035,99 @@ TEST( ActionsController, ShrinksOversizedPicturesOnAWorkerAndReports )
    EXPECT_FALSE( actions.isBusy() );
    EXPECT_TRUE( actions.report().startsWith( QStringLiteral( "1 picture(s) shrunk" ) ) ) << actions.report().toStdString();
    EXPECT_LT( QFileInfo( picture ).size(), 100 * 1024 );
+}
+
+int gKeepAwake = 0;
+bool gAwakeNow = false;
+
+void recordKeepAwake( bool aOn )
+{
+   ++gKeepAwake;
+   gAwakeNow = aOn;
+}
+
+TEST( SyncController, APullBringsTheSharedLibraryIntoTheOpenRoot )
+{
+   Fixture master;
+   LibraryController masterLibrary;
+   ASSERT_TRUE( masterLibrary.openRoot( master.dir.path() ) );
+   SyncController sharer( &masterLibrary );
+   ASSERT_TRUE( sharer.startSharing() ) << sharer.error().toStdString();
+   EXPECT_TRUE( sharer.isSharing() );
+   EXPECT_EQ( sharer.shareCode().size(), 8 );
+
+   QTemporaryDir targetDir;
+   ASSERT_TRUE( createGamelist( systemAt( targetDir.path(), QStringLiteral( "snes" ) ).gamelistPath ) );
+   LibraryController targetLibrary;
+   ASSERT_TRUE( targetLibrary.openRoot( targetDir.path() ) );
+   SyncController puller( &targetLibrary );
+   gKeepAwake = 0;
+   puller.setKeepAwake( &recordKeepAwake );
+
+   int planned = -1;
+   int finished = -1;
+   QObject::connect( &puller, &SyncController::planned, [&]( bool aOk ) { planned = aOk; } );
+   QObject::connect( &puller, &SyncController::finished, [&]( bool aOk ) { finished = aOk; } );
+
+   puller.pull( QStringLiteral( "127.0.0.1" ), sharer.sharePort(), sharer.shareCode() );
+   EXPECT_TRUE( puller.isBusy() ) << "reading the other side runs on a worker";
+   EXPECT_TRUE( gAwakeNow );
+   waitFor( [&] { return planned >= 0; } );
+   ASSERT_EQ( planned, 1 ) << puller.error().toStdString();
+   EXPECT_FALSE( puller.isBusy() );
+   EXPECT_FALSE( gAwakeNow );
+   ASSERT_FALSE( puller.items().isEmpty() );
+
+   QVariantList rows;
+   for ( int i = 0; i < puller.items().size(); ++i )
+      rows << i;
+   puller.apply( rows );
+   EXPECT_TRUE( puller.isBusy() );
+   waitFor( [&] { return finished >= 0; } );
+   ASSERT_EQ( finished, 1 ) << puller.report().toStdString();
+   EXPECT_NE( puller.report().indexOf( QStringLiteral( "snes: 2 added" ) ), -1 ) << puller.report().toStdString();
+
+   QFile rom( targetDir.filePath( QStringLiteral( "snes/Sonic.zip" ) ) );
+   ASSERT_TRUE( rom.open( QIODevice::ReadOnly ) );
+   EXPECT_EQ( rom.readAll(), QByteArray( "rom" ) );
+   EXPECT_TRUE( targetLibrary.selectSystem( systemIndex( targetLibrary, QStringLiteral( "snes" ) ) ) );
+
+   sharer.stopSharing();
+   EXPECT_FALSE( sharer.isSharing() );
+}
+
+TEST( SyncController, ReportsAWrongCodeAndMissingInput )
+{
+   Fixture master;
+   LibraryController masterLibrary;
+   ASSERT_TRUE( masterLibrary.openRoot( master.dir.path() ) );
+   SyncController sharer( &masterLibrary );
+   ASSERT_TRUE( sharer.startSharing() );
+
+   LibraryController empty;
+   SyncController noRoot( &empty );
+   noRoot.pull( QStringLiteral( "127.0.0.1" ), sharer.sharePort(), sharer.shareCode() );
+   EXPECT_NE( noRoot.error().indexOf( QStringLiteral( "Choose a folder" ) ), -1 );
+   EXPECT_FALSE( noRoot.startSharing() );
+
+   QTemporaryDir targetDir;
+   ASSERT_TRUE( createGamelist( systemAt( targetDir.path(), QStringLiteral( "snes" ) ).gamelistPath ) );
+   LibraryController targetLibrary;
+   ASSERT_TRUE( targetLibrary.openRoot( targetDir.path() ) );
+   SyncController puller( &targetLibrary );
+   int planned = -1;
+   QObject::connect( &puller, &SyncController::planned, [&]( bool aOk ) { planned = aOk; } );
+
+   puller.pull( QStringLiteral( "127.0.0.1" ), sharer.sharePort(), QStringLiteral( "WRONGCOD" ) );
+   waitFor( [&] { return planned >= 0; } );
+   EXPECT_EQ( planned, 0 );
+   EXPECT_NE( puller.error().indexOf( QStringLiteral( "pairing code" ) ), -1 ) << puller.error().toStdString();
+   EXPECT_TRUE( puller.items().isEmpty() );
+
+   planned = -1;
+   puller.pull( QString(), 0, QString() );
+   EXPECT_EQ( planned, 0 );
+   EXPECT_FALSE( puller.isBusy() );
 }
 
 }  // namespace

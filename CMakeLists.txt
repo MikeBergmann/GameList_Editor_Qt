@@ -146,6 +146,7 @@ add_library( gle_mobile_controllers STATIC
    src/mobile/controllers/LibraryController.cpp
    src/mobile/controllers/ScrapeController.cpp
    src/mobile/controllers/SettingsController.cpp
+   src/mobile/controllers/SyncController.cpp
 )
 target_include_directories( gle_mobile_controllers PUBLIC src/mobile/controllers )
 target_link_libraries( gle_mobile_controllers PUBLIC Qt6::Core Qt6::Gui gle_core gle_scraper )

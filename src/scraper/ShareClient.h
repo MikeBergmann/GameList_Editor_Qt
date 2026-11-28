@@ -3,8 +3,10 @@
 #include "Result.h"
 #include "Snapshot.h"
 #include "SnapshotSource.h"
+#include "Sync.h"
 #include "Systems.h"
 
+#include <QHash>
 #include <QString>
 #include <QVector>
 
@@ -43,3 +45,15 @@ private:
 // The snapshot of the n-th remote system as a master for planSystem / applySystem. aClient
 // must outlive the source.
 Result<std::shared_ptr<SnapshotSource>> openRemoteSource( const ShareClient& aClient, int aSystem );
+
+// What a pull needs from the other instance: every system opened as a source, and the plan
+// against the folders under aTargetRoot. Blocks like ShareClient; the progress callback
+// returns false to cancel, which gives a plan with canceled set. aClient must outlive the sources.
+struct RemotePlan
+{
+   QString error;  // set: nothing was planned
+   QHash<QString, std::shared_ptr<SnapshotSource>> sources;  // by the master's folder name
+   SyncPlan plan;
+};
+
+RemotePlan planRemote( const ShareClient& aClient, const QString& aTargetRoot, const SyncProgress& aProgress );

@@ -425,56 +425,6 @@ void runWorker( QWidget* aParent, const QString& aTitle, int aMaximum,
    delete worker;
 }
 
-// Everything planning needs from the other instance, read on the worker thread.
-struct RemotePlan
-{
-   QString error;
-   QHash<QString, std::shared_ptr<SnapshotSource>> sources;  // by the master's folder name
-   SyncPlan plan;
-};
-
-RemotePlan planRemote( const ShareClient& aClient, const QString& aTargetRoot, const SyncProgress& aProgress )
-{
-   RemotePlan result;
-   const Result<QVector<ShareClient::RemoteSystem>> systems = aClient.systems();
-   if ( !systems ) {
-      result.error = systems.error();
-      return result;
-   }
-   if ( systems.value().isEmpty() ) {
-      result.error = QStringLiteral( "The other device shares no systems." );
-      return result;
-   }
-
-   QVector<SystemEntry> masters;
-   for ( int index = 0; index < systems.value().size(); ++index ) {
-      const QString& folder = systems.value().at( index ).folder;
-      if ( !aProgress( QStringLiteral( "Reading %1 from the other device" ).arg( folder ) ) ) {
-         result.plan.canceled = true;
-         return result;
-      }
-      const Result<std::shared_ptr<SnapshotSource>> source = openRemoteSource( aClient, index );
-      if ( !source ) {
-         result.error = QStringLiteral( "%1: %2" ).arg( folder, source.error() );
-         return result;
-      }
-      masters.append( source.value()->system() );
-      result.sources.insert( source.value()->system().folderName, source.value() );
-   }
-
-   for ( const SystemPair& pair : pairSystems( masters, aTargetRoot ) ) {
-      SystemPlan system = planSystem( pair, aProgress, *result.sources.value( pair.source.folderName ) );
-      if ( system.canceled ) {
-         result.plan = SyncPlan();
-         result.plan.canceled = true;
-         return result;
-      }
-      if ( !system.isEmpty() || !system.problems.isEmpty() || !system.targetOnly.isEmpty() )
-         result.plan.systems.append( std::move( system ) );
-   }
-   return result;
-}
-
 }  // namespace
 
 QString pullFromOtherInstance( QWidget* aParent )
