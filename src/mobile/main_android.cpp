@@ -9,6 +9,7 @@
 #include "ScrapeController.h"
 #include "ScrapeImageProvider.h"
 #include "SettingsController.h"
+#include "SyncController.h"
 
 #include <QCoreApplication>
 #include <QGuiApplication>
@@ -32,6 +33,8 @@ int main( int argc, char** argv )
    GameEditController edit( &library, &games );
    ScrapeController scrape( &library, &games );
    SettingsController settings;
+   SyncController sync( &library );
+   sync.setKeepAwake( &AndroidStorage::keepScreenOn );
    FileBrowserController browser;
    browser.setVolumeSource( &AndroidStorage::externalVolumes );
    edit.setOpener( &AndroidStorage::openFile );
@@ -46,6 +49,7 @@ int main( int argc, char** argv )
    context->setContextProperty( QStringLiteral( "edit" ), &edit );
    context->setContextProperty( QStringLiteral( "scrape" ), &scrape );
    context->setContextProperty( QStringLiteral( "settings" ), &settings );
+   context->setContextProperty( QStringLiteral( "sync" ), &sync );
    context->setContextProperty( QStringLiteral( "browser" ), &browser );
    context->setContextProperty( QStringLiteral( "storage" ), &storage );
    QObject::connect( &engine, &QQmlApplicationEngine::objectCreationFailed, &app,

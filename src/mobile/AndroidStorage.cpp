@@ -118,3 +118,15 @@ bool AndroidStorage::openFile( const QString& aPath )
    context.callMethod<void>( "startActivity", "(Landroid/content/Intent;)V", chooser.object() );
    return !env.checkAndClearExceptions();
 }
+
+void AndroidStorage::keepScreenOn( bool aOn )
+{
+   // Window flags may only be changed on the Android main thread.
+   QNativeInterface::QAndroidApplication::runOnAndroidMainThread( [aOn]() {
+      const QJniObject activity = QNativeInterface::QAndroidApplication::context();
+      const QJniObject window = activity.callObjectMethod( "getWindow", "()Landroid/view/Window;" );
+      if ( window.isValid() )
+         window.callMethod<void>( aOn ? "addFlags" : "clearFlags", "(I)V", 128 ); // FLAG_KEEP_SCREEN_ON
+      QJniEnvironment().checkAndClearExceptions();
+   } );
+}

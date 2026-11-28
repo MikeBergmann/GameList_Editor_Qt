@@ -30,6 +30,7 @@ Page {
    Component { id: gamesPage; GamesPage {} }
    Component { id: settingsPage; SettingsPage {} }
    Component { id: helpPage; HelpPage {} }
+   Component { id: networkPage; NetworkPage {} }
 
    // Only a folder the app does not know can be mapped to a system type.
    function askKind( aIndex ) {
@@ -73,6 +74,16 @@ Page {
          anchors.verticalCenter: parent.verticalCenter
          text: "Help"
          onClicked: page.StackView.view.push( helpPage )
+         KeyNavigation.right: netBtn
+         KeyNavigation.down: chooseBtn
+      }
+      BarButton {
+         id: netBtn
+         anchors.left: helpBtn.right
+         anchors.verticalCenter: parent.verticalCenter
+         text: "Network"
+         onClicked: page.StackView.view.push( networkPage )
+         KeyNavigation.left: helpBtn
          KeyNavigation.right: settingsBtn
          KeyNavigation.down: chooseBtn
       }
@@ -82,7 +93,7 @@ Page {
          anchors.verticalCenter: parent.verticalCenter
          text: "Settings"
          onClicked: page.StackView.view.push( settingsPage )
-         KeyNavigation.left: helpBtn
+         KeyNavigation.left: netBtn
          KeyNavigation.down: chooseBtn
       }
    }

@@ -24,6 +24,9 @@ public:
    // file://). False when the address or the chooser could not be made.
    static bool openFile( const QString& aPath );
 
+   // Keeps the screen on, so a share or transfer is not cut off when the phone would sleep.
+   static void keepScreenOn( bool aOn );
+
 signals:
    void hasAccessChanged();
 
