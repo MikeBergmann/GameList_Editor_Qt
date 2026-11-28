@@ -130,6 +130,7 @@ add_library( gle_scraper STATIC
    src/scraper/LaunchBoxDump.cpp
    src/scraper/NetUtil.cpp
    src/scraper/Scraper.cpp
+   src/scraper/ShareServer.cpp
    src/scraper/Unzip.cpp
 )
 target_include_directories( gle_scraper PUBLIC src/scraper PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated" )
@@ -199,6 +200,7 @@ add_executable( tests
    tests/tst_romfiles.cpp
    tests/tst_scraper.cpp
    tests/tst_scrapepanel.cpp
+   tests/tst_shareserver.cpp
    tests/tst_snapshot.cpp
    tests/tst_sync.cpp
    tests/tst_systems.cpp
