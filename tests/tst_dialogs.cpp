@@ -2,15 +2,19 @@
 
 #include "F_About.h"
 #include "F_AdvNameEditor.h"
+#include "F_Connect.h"
 #include "F_ConfigureNetwork.h"
 #include "F_Help.h"
 #include "F_MoreInfos.h"
+#include "F_Share.h"
 #include "F_Sync.h"
 #include "Game.h"
 #include "QtPrinters.h"
 
 #include <gtest/gtest.h>
 
+#include <QDialogButtonBox>
+#include <QLabel>
 #include <QLineEdit>
 
 #include <QPlainTextEdit>
@@ -148,6 +152,40 @@ TEST( Dialogs, SyncListsEverySystemAndReturnsOnlyTheTickedOnes )
    const SyncPlan chosen = dialog.Execute( plan );
    ASSERT_EQ( chosen.systems.size(), 1 );
    EXPECT_EQ( chosen.systems.first().pair.source.folderName, QStringLiteral( "snes" ) );
+}
+
+TEST( Dialogs, ConnectNeedsAllThreeFieldsAndUppercasesTheCode )
+{
+   Frm_Connect dialog;
+   QTimer::singleShot( 0, &dialog, [&dialog] {
+      auto* connectButton = dialog.findChild<QDialogButtonBox*>()->button( QDialogButtonBox::Ok );
+      EXPECT_FALSE( connectButton->isEnabled() );
+      dialog.findChild<QLineEdit*>( QStringLiteral( "Edt_Host" ) )->setText( QStringLiteral( " 192.168.1.5 " ) );
+      dialog.findChild<QLineEdit*>( QStringLiteral( "Edt_Port" ) )->setText( QStringLiteral( "4242" ) );
+      EXPECT_FALSE( connectButton->isEnabled() ) << "no code yet";
+      dialog.findChild<QLineEdit*>( QStringLiteral( "Edt_Code" ) )->setText( QStringLiteral( "abcd2345" ) );
+      EXPECT_TRUE( connectButton->isEnabled() );
+      connectButton->click();
+   } );
+
+   ASSERT_TRUE( dialog.Execute() );
+   EXPECT_EQ( dialog.host(), QStringLiteral( "192.168.1.5" ) );
+   EXPECT_EQ( dialog.port(), 4242 );
+   EXPECT_EQ( dialog.code(), QStringLiteral( "ABCD2345" ) );
+}
+
+TEST( Dialogs, ShareShowsThePairingCodeOfAServerThatStopsWithTheWindow )
+{
+   Frm_Share dialog;
+   QTimer::singleShot( 0, &dialog, [&dialog] {
+      const auto labels = dialog.findChildren<QLabel*>();
+      bool shown = false;
+      for ( const QLabel* label : labels )
+         shown = shown || label->text().contains( QStringLiteral( "Pairing code" ) );
+      EXPECT_TRUE( shown );
+      dialog.reject();
+   } );
+   dialog.Execute( {} );
 }
 
 }  // namespace

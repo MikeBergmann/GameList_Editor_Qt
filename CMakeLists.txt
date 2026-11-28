@@ -163,11 +163,13 @@ add_library( gle_ui STATIC
    src/ui/dialogs/F_About.cpp
    src/ui/dialogs/F_AddRoms.cpp
    src/ui/dialogs/F_AdvNameEditor.cpp
+   src/ui/dialogs/F_Connect.cpp
    src/ui/dialogs/F_ConfigureNetwork.cpp
    src/ui/dialogs/F_Help.cpp
    src/ui/dialogs/F_LinkMedia.cpp
    src/ui/dialogs/F_MoreInfos.cpp
    src/ui/dialogs/F_PickGame.cpp
+   src/ui/dialogs/F_Share.cpp
    src/ui/dialogs/F_Sync.cpp
 )
 target_include_directories( gle_ui PUBLIC src/ui src/ui/dialogs )

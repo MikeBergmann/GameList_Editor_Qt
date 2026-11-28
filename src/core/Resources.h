@@ -250,6 +250,8 @@ inline constexpr QLatin1StringView Cst_IniProxyServer{ "ProxyServer" };
 inline constexpr QLatin1StringView Cst_IniProxyPort{ "ProxyPort" };
 inline constexpr QLatin1StringView Cst_IniProxyUse{ "ProxyUse" };
 inline constexpr QLatin1StringView Cst_IniLastFolder{ "LastFolder" };
+inline constexpr QLatin1StringView Cst_IniShareHost{ "ShareHost" };
+inline constexpr QLatin1StringView Cst_IniSharePort{ "SharePort" };
 
 inline constexpr QLatin1StringView Cst_IniWindow{ "Window" };
 inline constexpr QLatin1StringView Cst_IniGeometry{ "Geometry" };

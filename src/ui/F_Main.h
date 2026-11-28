@@ -119,6 +119,7 @@ private:
 
    QAction* Mnu_Reload = nullptr;
    QAction* Mnu_Sync = nullptr;
+   QAction* Mnu_Share = nullptr;
    QList<QAction*> FSystemActions;  // off while no system is loaded
    QList<QAction*> FSelectionActions;  // off while no game is selected
    QAction* Mnu_GodMode = nullptr;
