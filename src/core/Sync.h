@@ -106,7 +106,9 @@ struct SyncReport
 // A failing system is reported and the next one still runs. Games are found by the indices
 // the plan holds; a master or target changed since then is reported, not guessed at.
 // Limitation: cancel and progress are per file, not per byte; a big ROM runs to its end.
-SystemReport applySystem( const SystemPlan& aPlan, const SyncProgress& aProgress = {} );
+// A null aSource reads the master's own folder; applySync always does.
+SystemReport applySystem( const SystemPlan& aPlan, const SyncProgress& aProgress = {},
+                          MasterSource* aSource = nullptr );
 SyncReport applySync( const SyncPlan& aPlan, const SyncProgress& aProgress = {} );
 
 // How many times applySync will call its progress callback for aPlan, for a progress bar's range.

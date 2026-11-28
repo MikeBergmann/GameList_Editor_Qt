@@ -424,6 +424,49 @@ TEST( SyncApply, LegacyToLegacyAddsGamesFieldsRomsAndMediaThenHasNothingLeftToDo
    EXPECT_TRUE( roots.plan().isEmpty() ) << "a second run has nothing to do";
 }
 
+class FetchingSource : public LocalSource
+{
+public:
+   QStringList fetched;
+   QStringList released;
+
+   Result<QString> materialize( const QString& aPath ) override
+   {
+      fetched << QFileInfo( aPath ).fileName();
+      const QString copy = FDir.filePath( QFileInfo( aPath ).fileName() );
+      writeFile( copy, "fetched:" + fileText( aPath ) );
+      return copy;
+   }
+
+   void release( const QString& aPath ) override
+   {
+      released << QFileInfo( aPath ).fileName();
+      QFile::remove( FDir.filePath( QFileInfo( aPath ).fileName() ) );
+   }
+
+private:
+   QTemporaryDir FDir;
+};
+
+TEST( SyncApply, ARemoteSourceIsAskedForEachFileAndItsBytesLandOnTheTarget )
+{
+   Roots roots;
+   putSystem( roots.master(), "snes", game( "Sonic.zip", "Sonic", "<image>./Sonic.png</image>" ), { "Sonic.zip" } );
+   writeFile( roots.master( "snes/Sonic.png" ), "AAAA" );
+   putSystem( roots.target(), "snes", {}, {} );
+
+   FetchingSource source;
+   const SyncPlan plan = roots.plan();
+   ASSERT_EQ( plan.systems.size(), 1 );
+   const SystemReport report = applySystem( plan.systems.first(), {}, &source );
+
+   EXPECT_TRUE( report.ok() ) << report.error.toStdString();
+   EXPECT_EQ( source.fetched, QStringList( { "Sonic.zip", "Sonic.png" } ) );
+   EXPECT_EQ( source.released, source.fetched );
+   EXPECT_EQ( fileText( roots.target( "snes/Sonic.zip" ) ), QByteArray( "fetched:rom" ) );
+   EXPECT_EQ( report.mediaCopied, 1 );
+}
+
 TEST( SyncApply, LegacyToEsdeConvertsWhatEsdeCannotReadAndIsThenQuiet )
 {
    Roots roots;

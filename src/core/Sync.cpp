@@ -159,7 +159,7 @@ Result<> loadTarget( const SystemPlan& aPlan, const Gamelist& aMaster, Gamelist&
    return {};
 }
 
-Result<> copyPlannedRoms( const SystemPlan& aPlan, const Proceed& aProceed )
+Result<> copyPlannedRoms( const SystemPlan& aPlan, MasterSource& aSource, const Proceed& aProceed )
 {
    QVector<RomFile> files;
    for ( const SyncGame& game : aPlan.games )
@@ -170,10 +170,23 @@ Result<> copyPlannedRoms( const SystemPlan& aPlan, const Proceed& aProceed )
    if ( const Result<> space = checkFreeSpace( romDirOf( aPlan.pair.target ), aPlan.romBytes ); !space )
       return space;
 
-   return copyRomFiles( files, [&]( const RomFile& aFile ) {
-      return aProceed( QStringLiteral( "%1: copying %2" )
-                          .arg( aPlan.pair.source.folderName, QFileInfo( aFile.source ).fileName() ) );
-   } );
+   // One file at a time: a remote source holds only the file being copied.
+   for ( const RomFile& file : files ) {
+      const Result<QString> local = aSource.materialize( file.source );
+      if ( !local )
+         return local;
+
+      RomFile staged = file;
+      staged.source = local.value();
+      const Result<> copied = copyRomFiles( { staged }, [&]( const RomFile& ) {
+         return aProceed( QStringLiteral( "%1: copying %2" )
+                             .arg( aPlan.pair.source.folderName, QFileInfo( file.source ).fileName() ) );
+      } );
+      aSource.release( file.source );
+      if ( !copied )
+         return copied;
+   }
+   return {};
 }
 
 // Puts the plan's new games on the target. Returns the key of each ROM given to addGames,
@@ -240,7 +253,7 @@ TargetChanges collectChanges( const SystemPlan& aPlan, const Gamelist& aMaster, 
    return changes;
 }
 
-Result<> writeChanges( const TargetChanges& aChanges, Gamelist& aTarget, SystemReport& aReport,
+Result<> writeChanges( const TargetChanges& aChanges, Gamelist& aTarget, MasterSource& aSource, SystemReport& aReport,
                        const Proceed& aProceed )
 {
    if ( !aChanges.updates.isEmpty() ) {
@@ -249,9 +262,25 @@ Result<> writeChanges( const TargetChanges& aChanges, Gamelist& aTarget, SystemR
    }
 
    if ( !aChanges.copies.isEmpty() ) {
-      const Result<MediaCopyReport> copied = aTarget.copyMedia( aChanges.copies, [&]( const MediaCopy& aCopy ) {
+      // Limitation: a remote source holds all of a system's media at once. Upgrade: copy per game.
+      QVector<MediaCopy> local = aChanges.copies;
+      const auto releaseAll = [&] {
+         for ( const MediaCopy& copy : aChanges.copies )
+            aSource.release( copy.source );
+      };
+      for ( MediaCopy& copy : local ) {
+         const Result<QString> path = aSource.materialize( copy.source );
+         if ( !path ) {
+            releaseAll();
+            return path;
+         }
+         copy.source = path.value();
+      }
+
+      const Result<MediaCopyReport> copied = aTarget.copyMedia( local, [&]( const MediaCopy& aCopy ) {
          return aProceed( QStringLiteral( "%1: copying %2" ).arg( aReport.name, QFileInfo( aCopy.source ).fileName() ) );
       } );
+      releaseAll();
       if ( !copied )
          return copied;
       aReport.mediaCopied = copied.value().copied;
@@ -416,8 +445,10 @@ SyncPlan planSync( const QVector<SystemEntry>& aMaster, const QString& aTargetRo
    return plan;
 }
 
-SystemReport applySystem( const SystemPlan& aPlan, const SyncProgress& aProgress )
+SystemReport applySystem( const SystemPlan& aPlan, const SyncProgress& aProgress, MasterSource* aSource )
 {
+   LocalSource local;
+   MasterSource& source = aSource ? *aSource : local;
    SystemReport report;
    report.name = aPlan.pair.source.folderName;
    if ( aPlan.games.isEmpty() )
@@ -446,7 +477,7 @@ SystemReport applySystem( const SystemPlan& aPlan, const SyncProgress& aProgress
          return fail( ready.error() );
    }
 
-   if ( const Result<> copied = copyPlannedRoms( aPlan, proceed ); !copied )
+   if ( const Result<> copied = copyPlannedRoms( aPlan, source, proceed ); !copied )
       return fail( copied.error() );
 
    if ( !proceed( QStringLiteral( "%1: writing the gamelist and media" ).arg( report.name ) ) )
@@ -466,7 +497,7 @@ SystemReport applySystem( const SystemPlan& aPlan, const SyncProgress& aProgress
       return fail( added.error() );
 
    const TargetChanges changes = collectChanges( aPlan, master, target, added.value(), report );
-   if ( const Result<> written = writeChanges( changes, target, report, proceed ); !written )
+   if ( const Result<> written = writeChanges( changes, target, source, report, proceed ); !written )
       return fail( written.error() );
    return report;
 }

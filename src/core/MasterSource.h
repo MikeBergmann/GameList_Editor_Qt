@@ -14,8 +14,9 @@ public:
    virtual qint64 size( const QString& aPath ) const = 0;
    virtual QString md5( const QString& aPath ) const = 0;
 
-   // A local file holding aPath's bytes, readable until the source is destroyed.
+   // A local file holding aPath's bytes, with aPath's file name, readable until release( aPath ).
    virtual Result<QString> materialize( const QString& aPath ) = 0;
+   virtual void release( const QString& ) {}
 };
 
 // The master is a folder on this machine.
