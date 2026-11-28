@@ -4,6 +4,7 @@
 #include "Resources.h"
 #include "ShareServer.h"
 #include "ShareDiscovery.h"
+#include "SyncText.h"
 
 #include <QHostAddress>
 #include <QNetworkInterface>
@@ -309,6 +310,7 @@ void SyncController::pull( const QString& aHost, int aPort, const QString& aCode
 
            for ( const SystemPlan& system : std::as_const( FRemote.plan.systems ) ) {
               FItems.append( QVariantMap{ { QStringLiteral( "text" ), describe( system ) },
+                                          { QStringLiteral( "details" ), syncDetails( system ) },
                                           { QStringLiteral( "enabled" ), !system.isEmpty() } } );
            }
            FNotes = notesOf( FRemote.plan );

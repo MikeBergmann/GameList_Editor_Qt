@@ -53,7 +53,8 @@ public:
    QString shareCode() const;
    QString shareNote() const { return FShareNote; }
 
-   // One map per system of the other side: text, enabled. Disabled: nothing to do there.
+   // One map per system of the other side: text, details (plain text, game by game), enabled.
+   // Disabled: nothing to do there.
    const QVariantList& items() const { return FItems; }
    // Problems and kept games the plan found, one per line.
    const QString& notes() const { return FNotes; }

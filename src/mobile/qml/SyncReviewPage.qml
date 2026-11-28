@@ -15,7 +15,7 @@ Page {
       picks.clear()
       picked = 0
       for ( const row of sync.items ) {
-         picks.append( { label: row.text, usable: row.enabled, ticked: row.enabled } )
+         picks.append( { label: row.text, details: row.details, usable: row.enabled, ticked: row.enabled } )
          if ( row.enabled )
             ++picked
       }
@@ -30,6 +30,16 @@ Page {
          result.message = sync.report
          result.open()
       }
+   }
+
+   Component { id: detailsPage; TextPage {} }
+
+   function showDetails() {
+      const row = picks.get( list.currentIndex )
+      if ( !row )
+         return
+      const escaped = row.details.replace( /&/g, "&amp;" ).replace( /</g, "&lt;" ).replace( />/g, "&gt;" )
+      page.StackView.view.push( detailsPage, { title: "Details", html: "<p style='white-space: pre-wrap'>" + escaped + "</p>" } )
    }
 
    function setAll( aTicked ) {
@@ -79,7 +89,7 @@ Page {
             text: "Back"
             enabled: !sync.busy
             onClicked: page.StackView.view.pop()
-            KeyNavigation.right: allBtn
+            KeyNavigation.right: detailsBtn
             KeyNavigation.down: list
          }
          Label {
@@ -89,11 +99,20 @@ Page {
             elide: Text.ElideRight
          }
          BarButton {
+            id: detailsBtn
+            text: "Details"
+            enabled: picks.count > 0 && !sync.busy
+            onClicked: page.showDetails()
+            KeyNavigation.left: backBtn
+            KeyNavigation.right: allBtn
+            KeyNavigation.down: list
+         }
+         BarButton {
             id: allBtn
             text: page.picked === page.usableCount() ? "None" : "All"
             enabled: !sync.busy
             onClicked: page.setAll( page.picked !== page.usableCount() )
-            KeyNavigation.left: backBtn
+            KeyNavigation.left: detailsBtn
             KeyNavigation.right: applyBtn
             KeyNavigation.down: list
          }

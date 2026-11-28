@@ -1,15 +1,12 @@
 #pragma once
 
-#include "Sync.h"
+#include "SyncText.h"
 
 #include <QDialog>
 
 class QPlainTextEdit;
 class QPushButton;
 class QTreeWidget;
-
-// What one system's plan would do, game by game, as plain text for the details window.
-QString syncDetails( const SystemPlan& aSystem );
 
 // Reviews what planSync found: one row per system with its counts and a Details button,
 // ticked when there is something to do, and the games left alone and the problems below.

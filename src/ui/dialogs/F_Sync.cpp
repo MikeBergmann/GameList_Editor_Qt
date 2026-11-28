@@ -1,28 +1,14 @@
 #include "F_Sync.h"
 
 #include <QDialogButtonBox>
-#include <QFileInfo>
 #include <QHeaderView>
 #include <QLabel>
-#include <QLocale>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
 namespace {
-
-QString size( qint64 aBytes )
-{
-   return QLocale().formattedDataSize( aBytes, 1, QLocale::DataSizeTraditionalFormat );
-}
-
-QString systemName( const SystemPlan& aSystem )
-{
-   const QString source = aSystem.pair.source.folderName;
-   const QString target = aSystem.pair.target.folderName;
-   return source == target ? source : QStringLiteral( "%1 %2 %3" ).arg( source, QString( QChar( 0x2192 ) ), target );
-}
 
 QString describe( const SystemPlan& aSystem )
 {
@@ -42,49 +28,14 @@ QString describe( const SystemPlan& aSystem )
    if ( updated )
       parts << QStringLiteral( "%1 updated" ).arg( updated );
    if ( romFiles )
-      parts << QStringLiteral( "%1 ROM files (%2)" ).arg( romFiles ).arg( size( aSystem.romBytes ) );
+      parts << QStringLiteral( "%1 ROM files (%2)" ).arg( romFiles ).arg( syncSize( aSystem.romBytes ) );
    if ( media )
       parts << QStringLiteral( "%1 media files" ).arg( media );
 
-   QString text = QStringLiteral( "%1: %2" ).arg( systemName( aSystem ), parts.isEmpty() ? QStringLiteral( "nothing to do" ) : parts.join( QStringLiteral( ", " ) ) );
+   QString text = QStringLiteral( "%1: %2" ).arg( syncSystemName( aSystem ), parts.isEmpty() ? QStringLiteral( "nothing to do" ) : parts.join( QStringLiteral( ", " ) ) );
    if ( aSystem.createTarget )
       text += QStringLiteral( " (new gamelist)" );
    return text;
-}
-
-// The names of the fields in aFields, in the editor's order.
-QString fieldNames( GameFieldSet aFields )
-{
-   static const struct
-   {
-      GameField field;
-      const char* name;
-   } Cst_Names[] = { { gfName, "name" },           { gfGenre, "genre" },
-                     { gfRating, "rating" },       { gfPlayers, "players" },
-                     { gfDeveloper, "developer" }, { gfPublisher, "publisher" },
-                     { gfReleaseDate, "release date" }, { gfDescription, "description" },
-                     { gfRegion, "region" } };
-
-   QStringList names;
-   for ( const auto& entry : Cst_Names ) {
-      if ( aFields.testFlag( entry.field ) )
-         names << QLatin1String( entry.name );
-   }
-   return names.join( QStringLiteral( ", " ) );
-}
-
-QString gameLine( const SyncGame& aGame )
-{
-   QStringList parts;
-   if ( aGame.fields )
-      parts << QStringLiteral( "fields: %1" ).arg( fieldNames( aGame.fields ) );
-   if ( !aGame.rom.files.isEmpty() )
-      parts << QStringLiteral( "ROM: %1 file(s), %2" ).arg( aGame.rom.files.size() ).arg( size( aGame.rom.bytes ) );
-   if ( !aGame.imageSource.isEmpty() )
-      parts << QStringLiteral( "cover: %1" ).arg( QFileInfo( aGame.imageSource ).fileName() );
-   if ( !aGame.videoSource.isEmpty() )
-      parts << QStringLiteral( "video: %1" ).arg( QFileInfo( aGame.videoSource ).fileName() );
-   return QStringLiteral( "   %1%2" ).arg( aGame.name, parts.isEmpty() ? QString() : QStringLiteral( "  [%1]" ).arg( parts.join( QStringLiteral( "; " ) ) ) );
 }
 
 // The problems stay in the review; the long lists of kept games are a count there.
@@ -92,7 +43,7 @@ QString notes( const SyncPlan& aPlan )
 {
    QStringList lines;
    for ( const SystemPlan& system : aPlan.systems ) {
-      const QString name = systemName( system );
+      const QString name = syncSystemName( system );
       if ( !system.targetOnly.isEmpty() )
          lines << QStringLiteral( "%1: %2 game(s) only on the target, kept." ).arg( name ).arg( system.targetOnly.size() );
       for ( const QString& problem : system.problems )
@@ -102,35 +53,6 @@ QString notes( const SyncPlan& aPlan )
 }
 
 }  // namespace
-
-QString syncDetails( const SystemPlan& aSystem )
-{
-   QStringList added;
-   QStringList updated;
-   for ( const SyncGame& game : aSystem.games )
-      ( game.targetIndex < 0 ? added : updated ) << gameLine( game );
-
-   const auto section = [&]( const QString& aTitle, const QStringList& aLines ) {
-      return aLines.isEmpty() ? QString() : QStringLiteral( "\n%1 (%2):\n%3\n" ).arg( aTitle ).arg( aLines.size() ).arg( aLines.join( QLatin1Char( '\n' ) ) );
-   };
-   const auto indented = []( const QStringList& aLines ) {
-      QStringList result;
-      for ( const QString& line : aLines )
-         result << QStringLiteral( "   " ) + line;
-      return result;
-   };
-
-   QString text = QStringLiteral( "%1\nTarget gamelist: %2%3\nROM files are %4.\n" )
-                     .arg( systemName( aSystem ), aSystem.pair.target.gamelistPath,
-                           aSystem.createTarget ? QStringLiteral( " (will be created)" ) : QString(),
-                           aSystem.copyRoms ? QStringLiteral( "copied" ) : QStringLiteral( "not copied: the ROM folder is shared" ) );
-   text += section( QStringLiteral( "New games" ), added );
-   text += section( QStringLiteral( "Updated games" ), updated );
-   text += QStringLiteral( "\nUnchanged: %1\n" ).arg( aSystem.unchanged );
-   text += section( QStringLiteral( "Only on the target, kept" ), indented( aSystem.targetOnly ) );
-   text += section( QStringLiteral( "Problems" ), indented( aSystem.problems ) );
-   return text;
-}
 
 Frm_Sync::Frm_Sync( QWidget* aParent ) : QDialog( aParent )
 {
@@ -183,7 +105,7 @@ void Frm_Sync::updateStart()
 void Frm_Sync::showDetails( const SystemPlan& aSystem )
 {
    QDialog window( this );
-   window.setWindowTitle( QStringLiteral( "Details: %1" ).arg( systemName( aSystem ) ) );
+   window.setWindowTitle( QStringLiteral( "Details: %1" ).arg( syncSystemName( aSystem ) ) );
    window.resize( 640, 480 );
 
    QPlainTextEdit* text = new QPlainTextEdit( syncDetails( aSystem ), &window );

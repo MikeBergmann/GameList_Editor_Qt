@@ -90,6 +90,7 @@ add_library( gle_core STATIC
    src/core/Snapshot.cpp
    src/core/SnapshotSource.cpp
    src/core/Sync.cpp
+   src/core/SyncText.cpp
    src/core/Systems.cpp
 )
 target_include_directories( gle_core PUBLIC src/core )

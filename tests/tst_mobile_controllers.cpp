@@ -1079,7 +1079,10 @@ TEST( SyncController, APullBringsTheSharedLibraryIntoTheOpenRoot )
    EXPECT_FALSE( puller.isBusy() );
    EXPECT_FALSE( gAwakeNow );
    ASSERT_FALSE( puller.items().isEmpty() );
-
+   QString details;
+   for ( const QVariant& item : puller.items() )
+      details += item.toMap().value( QStringLiteral( "details" ) ).toString();
+   EXPECT_TRUE( details.contains( QStringLiteral( "New games" ) ) ) << details.toStdString();
    QVariantList rows;
    for ( int i = 0; i < puller.items().size(); ++i )
       rows << i;
