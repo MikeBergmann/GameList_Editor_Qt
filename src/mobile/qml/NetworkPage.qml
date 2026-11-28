@@ -9,13 +9,19 @@ Page {
 
    property string code: ""
 
-   readonly property var rows: [
-      { kind: "share" },
-      { kind: "host", label: "Other device: address" },
-      { kind: "port", label: "Other device: port" },
-      { kind: "code", label: "Other device: pairing code" },
-      { kind: "pull" }
-   ]
+   readonly property var rows: {
+      const list = [ { kind: "share" } ]
+      sync.found.forEach( ( f, i ) => list.push( { kind: "found", index: i, label: f.text } ) )
+      return list.concat( [
+         { kind: "host", label: "Other device: address" },
+         { kind: "port", label: "Other device: port" },
+         { kind: "code", label: "Other device: pairing code (6 digits)" },
+         { kind: "pull" }
+      ] )
+   }
+
+   Component.onCompleted: sync.startFinding()
+   Component.onDestruction: sync.stopFinding()
 
    Component { id: reviewPage; SyncReviewPage {} }
 
@@ -24,7 +30,7 @@ Page {
       notice.open()
    }
 
-   function activateRow( aKind ) {
+   function activateRow( aKind, aIndex ) {
       if ( aKind === "share" ) {
          if ( sync.sharing )
             sync.stopSharing()
@@ -32,6 +38,12 @@ Page {
             show( sync.error )
       } else if ( aKind === "pull" ) {
          sync.pull( sync.host, parseInt( sync.port ), page.code )
+      } else if ( aKind === "found" ) {
+         sync.choose( aIndex )
+         fieldDialog.kind = "code"
+         fieldDialog.title = "Pairing code"
+         fieldDialog.value = page.code
+         fieldDialog.open()
       } else {
          fieldDialog.kind = aKind
          fieldDialog.title = aKind === "host" ? "Address" : aKind === "port" ? "Port" : "Pairing code"
@@ -135,6 +147,7 @@ Page {
                                           : kind === "port" ? sync.port
                                           : kind === "code" ? page.code
                                           : kind === "pull" ? "Reads what the other device shares into the open folder."
+                                          : kind === "found" ? "Found on this network. Tap, then enter its code."
                                           : sync.sharing ? "Address: " + sync.shareAddress + "\nPort: " + sync.sharePort
                                                            + "\nPairing code: " + sync.shareCode
                                                            + ( sync.shareNote.length > 0 ? "\n" + sync.shareNote : "" )
@@ -160,7 +173,7 @@ Page {
 
          onClicked: {
             list.currentIndex = index
-            page.activateRow( kind )
+            page.activateRow( kind, modelData.index )
          }
       }
    }

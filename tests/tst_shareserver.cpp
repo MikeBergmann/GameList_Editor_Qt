@@ -1,6 +1,7 @@
 #include "GamelistFixture.h"
 #include "QtPrinters.h"
 #include "ShareClient.h"
+#include "ShareDiscovery.h"
 #include "ShareServer.h"
 #include "Sync.h"
 
@@ -15,6 +16,9 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QTimer>
+#include <QUdpSocket>
+
+#include <functional>
 
 namespace {
 
@@ -70,7 +74,7 @@ TEST( ShareServer, AnswersOnlyWithTheRightPairingCode )
    EXPECT_EQ( request( share.server, share.port, "/systems", {} ).status, 401 ) << "no code";
    EXPECT_EQ( request( share.server, share.port, "/systems", "WRONGCODE" ).status, 401 );
    EXPECT_EQ( share.get( "/systems" ).status, 200 );
-   EXPECT_EQ( share.server.pairingCode().size(), 8 );
+   EXPECT_EQ( share.server.pairingCode().size(), 6 );
 }
 
 TEST( ShareServer, ListsTheSystemsAndServesASnapshotWithItsFiles )
@@ -246,4 +250,51 @@ TEST( ShareClient, ASyncOverTheNetworkPutsTheMastersGamesRomsAndMediaOnTheTarget
    EXPECT_FALSE( synced.at( 0 ).missingImage );
    EXPECT_FALSE( synced.at( 0 ).missingVideo );
    EXPECT_EQ( readAll( synced.at( 0 ).physicalVideoPath ), QByteArray( "mp4" ) );
+}
+
+namespace {
+
+bool waitUntil( const std::function<bool()>& aDone, int aMs = 5000 )
+{
+   QEventLoop loop;
+   QTimer poll;
+   QTimer::singleShot( aMs, &loop, &QEventLoop::quit );
+   QObject::connect( &poll, &QTimer::timeout, &loop, [&] { if ( aDone() ) loop.quit(); } );
+   poll.start( 20 );
+   loop.exec();
+   return aDone();
+}
+
+}  // namespace
+
+TEST( ShareDiscovery, AFinderListsAnAnnouncedShareAndForgetsItWhenItStops )
+{
+   ShareFinder finder;
+   const Result<quint16> port = finder.start( 0 );
+   ASSERT_TRUE( port ) << port.error().toStdString();
+
+   ShareAnnouncer announcer( QStringLiteral( "Retroid" ), 4242, port.value(), { QHostAddress::LocalHost } );
+   announcer.start();
+   ASSERT_TRUE( waitUntil( [&] { return !finder.shares().isEmpty(); } ) );
+   const FoundShare found = finder.shares().first();
+   EXPECT_EQ( found.name, QStringLiteral( "Retroid" ) );
+   EXPECT_EQ( found.host, QStringLiteral( "127.0.0.1" ) );
+   EXPECT_EQ( found.port, 4242 );
+
+   announcer.stop();
+   EXPECT_TRUE( waitUntil( [&] { return finder.shares().isEmpty(); }, 8000 ) ) << "expires after a few seconds";
+}
+
+TEST( ShareDiscovery, AFinderIgnoresDatagramsThatAreNotAnnouncements )
+{
+   ShareFinder finder;
+   const Result<quint16> port = finder.start( 0 );
+   ASSERT_TRUE( port );
+
+   QUdpSocket sender;
+   sender.writeDatagram( "hello", QHostAddress::LocalHost, port.value() );
+   sender.writeDatagram( R"({"gle":1,"port":0,"name":"x"})", QHostAddress::LocalHost, port.value() );
+   sender.writeDatagram( R"({"gle":2,"port":80,"name":"x"})", QHostAddress::LocalHost, port.value() );
+   waitUntil( [] { return false; }, 300 );
+   EXPECT_TRUE( finder.shares().isEmpty() );
 }

@@ -2,6 +2,7 @@
 
 #include "Resources.h"
 
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QIntValidator>
@@ -27,9 +28,15 @@ Frm_Connect::Frm_Connect( QWidget* aParent ) : QDialog( aParent )
    Edt_Port->setValidator( new QIntValidator( 1, 65535, Edt_Port ) );
    Edt_Code = new QLineEdit( this );
    Edt_Code->setObjectName( QStringLiteral( "Edt_Code" ) );
-   Edt_Code->setMaxLength( 8 );
+   Edt_Code->setMaxLength( 6 );
+   Edt_Code->setValidator( new QIntValidator( 0, 999999, Edt_Code ) );
+
+   Cbx_Found = new QComboBox( this );
+   Cbx_Found->setObjectName( QStringLiteral( "Cbx_Found" ) );
+   Cbx_Found->addItem( QStringLiteral( "(searching the network...)" ) );
 
    QFormLayout* form = new QFormLayout;
+   form->addRow( QStringLiteral( "Found" ), Cbx_Found );
    form->addRow( QStringLiteral( "Address" ), Edt_Host );
    form->addRow( QStringLiteral( "Port" ), Edt_Port );
    form->addRow( QStringLiteral( "Pairing code" ), Edt_Code );
@@ -56,6 +63,26 @@ Frm_Connect::Frm_Connect( QWidget* aParent ) : QDialog( aParent )
    Edt_Host->setText( settings.value( Cst_IniShareHost ).toString() );
    Edt_Port->setText( settings.value( Cst_IniSharePort ).toString() );
    update();
+
+   connect( &FFinder, &ShareFinder::changed, this, [this] {
+      const QVector<FoundShare> shares = FFinder.shares();
+      Cbx_Found->clear();
+      Cbx_Found->addItem( shares.isEmpty() ? QStringLiteral( "(searching the network...)" )
+                                           : QStringLiteral( "(choose a device)" ) );
+      for ( const FoundShare& share : shares ) {
+         Cbx_Found->addItem( QStringLiteral( "%1 (%2:%3)" ).arg( share.name, share.host ).arg( share.port ),
+                             QStringList{ share.host, QString::number( share.port ) } );
+      }
+   } );
+   connect( Cbx_Found, &QComboBox::activated, this, [this] {
+      const QStringList address = Cbx_Found->currentData().toStringList();
+      if ( address.size() != 2 )
+         return;
+      Edt_Host->setText( address.at( 0 ) );
+      Edt_Port->setText( address.at( 1 ) );
+      Edt_Code->setFocus();
+   } );
+   static_cast<void>( FFinder.start() );  // without it the address is typed
 }
 
 bool Frm_Connect::Execute()

@@ -17,6 +17,7 @@
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QEventLoop>
+#include <QRegularExpression>
 #include <QImage>
 #include <QSettings>
 #include <QTemporaryDir>
@@ -1054,7 +1055,8 @@ TEST( SyncController, APullBringsTheSharedLibraryIntoTheOpenRoot )
    SyncController sharer( &masterLibrary );
    ASSERT_TRUE( sharer.startSharing() ) << sharer.error().toStdString();
    EXPECT_TRUE( sharer.isSharing() );
-   EXPECT_EQ( sharer.shareCode().size(), 8 );
+   EXPECT_EQ( sharer.shareCode().size(), 6 );
+   EXPECT_FALSE( sharer.shareCode().contains( QRegularExpression( QStringLiteral( "\\D" ) ) ) ) << "digits only";
 
    QTemporaryDir targetDir;
    ASSERT_TRUE( createGamelist( systemAt( targetDir.path(), QStringLiteral( "snes" ) ).gamelistPath ) );

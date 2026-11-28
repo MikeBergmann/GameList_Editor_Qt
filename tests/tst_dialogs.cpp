@@ -154,7 +154,7 @@ TEST( Dialogs, SyncListsEverySystemAndReturnsOnlyTheTickedOnes )
    EXPECT_EQ( chosen.systems.first().pair.source.folderName, QStringLiteral( "snes" ) );
 }
 
-TEST( Dialogs, ConnectNeedsAllThreeFieldsAndUppercasesTheCode )
+TEST( Dialogs, ConnectNeedsAllThreeFields )
 {
    Frm_Connect dialog;
    QTimer::singleShot( 0, &dialog, [&dialog] {
@@ -163,7 +163,7 @@ TEST( Dialogs, ConnectNeedsAllThreeFieldsAndUppercasesTheCode )
       dialog.findChild<QLineEdit*>( QStringLiteral( "Edt_Host" ) )->setText( QStringLiteral( " 192.168.1.5 " ) );
       dialog.findChild<QLineEdit*>( QStringLiteral( "Edt_Port" ) )->setText( QStringLiteral( "4242" ) );
       EXPECT_FALSE( connectButton->isEnabled() ) << "no code yet";
-      dialog.findChild<QLineEdit*>( QStringLiteral( "Edt_Code" ) )->setText( QStringLiteral( "abcd2345" ) );
+      dialog.findChild<QLineEdit*>( QStringLiteral( "Edt_Code" ) )->setText( QStringLiteral( "123456" ) );
       EXPECT_TRUE( connectButton->isEnabled() );
       connectButton->click();
    } );
@@ -171,7 +171,7 @@ TEST( Dialogs, ConnectNeedsAllThreeFieldsAndUppercasesTheCode )
    ASSERT_TRUE( dialog.Execute() );
    EXPECT_EQ( dialog.host(), QStringLiteral( "192.168.1.5" ) );
    EXPECT_EQ( dialog.port(), 4242 );
-   EXPECT_EQ( dialog.code(), QStringLiteral( "ABCD2345" ) );
+   EXPECT_EQ( dialog.code(), QStringLiteral( "123456" ) );
 }
 
 TEST( Dialogs, ShareShowsThePairingCodeOfAServerThatStopsWithTheWindow )

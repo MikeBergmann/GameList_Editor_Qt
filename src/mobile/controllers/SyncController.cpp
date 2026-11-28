@@ -3,6 +3,7 @@
 #include "LibraryController.h"
 #include "Resources.h"
 #include "ShareServer.h"
+#include "ShareDiscovery.h"
 
 #include <QHostAddress>
 #include <QNetworkInterface>
@@ -70,6 +71,40 @@ QString reportText( const SyncReport& aReport )
 SyncController::SyncController( LibraryController* aLibrary, QObject* aParent )
    : QObject( aParent ), FLibrary( aLibrary )
 {
+   connect( &FFinder, &ShareFinder::changed, this, &SyncController::foundChanged );
+}
+
+QVariantList SyncController::found() const
+{
+   QVariantList list;
+   for ( const FoundShare& share : FFinder.shares() ) {
+      list << QVariantMap{ { QStringLiteral( "text" ), QStringLiteral( "%1 (%2:%3)" ).arg( share.name, share.host ).arg( share.port ) },
+                           { QStringLiteral( "host" ), share.host },
+                           { QStringLiteral( "port" ), share.port } };
+   }
+   return list;
+}
+
+bool SyncController::startFinding()
+{
+   const Result<quint16> port = FFinder.start( Cst_DiscoveryPort );
+   if ( !port )
+      fail( port.error() );
+   return bool( port );
+}
+
+void SyncController::stopFinding()
+{
+   FFinder.stop();
+}
+
+void SyncController::choose( int aIndex )
+{
+   const QVector<FoundShare> shares = FFinder.shares();
+   if ( aIndex < 0 || aIndex >= shares.size() )
+      return;
+   setHost( shares.at( aIndex ).host );
+   setPort( QString::number( shares.at( aIndex ).port ) );
 }
 
 SyncController::~SyncController()
@@ -191,6 +226,8 @@ bool SyncController::startSharing()
 
    FServer = server;
    FPort = port.value();
+   auto* announcer = new ShareAnnouncer( shareDisplayName(), port.value(), Cst_DiscoveryPort, {}, server );
+   announcer->start();
    FShareNote.clear();
    QStringList addresses;
    for ( const QHostAddress& address : QNetworkInterface::allAddresses() ) {
@@ -198,7 +235,8 @@ bool SyncController::startSharing()
          addresses << address.toString();
    }
    FAddress = addresses.isEmpty() ? QStringLiteral( "(no network found)" ) : addresses.join( QStringLiteral( ", " ) );
-   connect( server, &ShareServer::locked, this, [this] {
+   connect( server, &ShareServer::locked, this, [this, announcer] {
+      announcer->stop();
       FShareNote = QStringLiteral( "Too many wrong codes: sharing has stopped. Share again for a new code." );
       emit sharingChanged();
    } );

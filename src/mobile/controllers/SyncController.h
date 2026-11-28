@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ShareClient.h"
+#include "ShareDiscovery.h"
 #include "Sync.h"
 
 #include <QObject>
@@ -35,6 +36,7 @@ class SyncController : public QObject
    Q_PROPERTY( int total READ total NOTIFY busyChanged )
    Q_PROPERTY( QString host READ host WRITE setHost NOTIFY addressChanged )
    Q_PROPERTY( QString port READ port WRITE setPort NOTIFY addressChanged )
+   Q_PROPERTY( QVariantList found READ found NOTIFY foundChanged )
 
 public:
    // aLibrary supplies the open root: shared from, and pulled into.
@@ -68,6 +70,13 @@ public:
    void setHost( const QString& aHost );
    void setPort( const QString& aPort );
 
+   // Shares announced on the local network (text, host, port), while finding runs.
+   QVariantList found() const;
+   Q_INVOKABLE bool startFinding();
+   Q_INVOKABLE void stopFinding();
+   // Fills host and port from found()[aIndex].
+   Q_INVOKABLE void choose( int aIndex );
+
    // False (with error()) when no root is open or a transfer or share is running. Stops at once
    // otherwise: the share starts listening and the address and code are in the properties.
    Q_INVOKABLE bool startSharing();
@@ -87,6 +96,7 @@ signals:
    void reportChanged();
    void busyChanged();
    void addressChanged();
+   void foundChanged();
    void planned( bool aOk );
    void finished( bool aOk );
 
@@ -102,6 +112,7 @@ private:
    KeepAwake FKeepAwake = nullptr;
 
    ShareServer* FServer = nullptr;
+   ShareFinder FFinder;
    QString FAddress;
    int FPort = 0;
    QString FShareNote;

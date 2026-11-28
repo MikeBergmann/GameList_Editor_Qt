@@ -1,6 +1,7 @@
 #include "F_Share.h"
 
 #include "ShareServer.h"
+#include "ShareDiscovery.h"
 
 #include <QDialogButtonBox>
 #include <QLabel>
@@ -39,6 +40,8 @@ void Frm_Share::Execute( const QVector<SystemEntry>& aSystems )
    }
 
    const QStringList addresses = localAddresses();
+   ShareAnnouncer announcer( shareDisplayName(), port.value() );
+   announcer.start();
    QLabel* where = new QLabel(
       QStringLiteral( "<b>Address:</b> %1<br><b>Port:</b> %2<br><b>Pairing code:</b> "
                       "<span style='font-size:18pt'>%3</span>" )
@@ -58,7 +61,8 @@ void Frm_Share::Execute( const QVector<SystemEntry>& aSystems )
 
    QLabel* status = new QLabel( QStringLiteral( "Sharing..." ), this );
    status->setObjectName( QStringLiteral( "Lbl_ShareStatus" ) );
-   connect( &server, &ShareServer::locked, this, [status] {
+   connect( &server, &ShareServer::locked, this, [status, &announcer] {
+      announcer.stop();
       status->setText( QStringLiteral( "Too many wrong codes: sharing has stopped. Close this window "
                                        "and share again for a new code." ) );
    } );

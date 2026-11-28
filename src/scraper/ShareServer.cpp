@@ -22,12 +22,8 @@ constexpr qint64 Cst_HighWater = 256 * 1024;
 
 QString makeCode()
 {
-   // No 0/O/1/I: the code is read off one screen and typed on another.
-   static const char alphabet[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-   QString code;
-   for ( int i = 0; i < 8; ++i )
-      code += QLatin1Char( alphabet[QRandomGenerator::system()->bounded( 32 )] );
-   return code;
+   // Digits only, so a gamepad can type it; Cst_MaxWrongCodes keeps 10^6 guesses out of reach.
+   return QStringLiteral( "%1" ).arg( QRandomGenerator::system()->bounded( 1000000 ), 6, 10, QLatin1Char( '0' ) );
 }
 
 bool sameBytes( const QByteArray& aA, const QByteArray& aB )

@@ -1,7 +1,10 @@
 #pragma once
 
+#include "ShareDiscovery.h"
+
 #include <QDialog>
 
+class QComboBox;
 class QLineEdit;
 
 // Asks for the address, port and pairing code another instance shows in its share window.
@@ -23,4 +26,6 @@ private:
    QLineEdit* Edt_Host = nullptr;
    QLineEdit* Edt_Port = nullptr;
    QLineEdit* Edt_Code = nullptr;
+   QComboBox* Cbx_Found = nullptr;
+   ShareFinder FFinder;
 };
