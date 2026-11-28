@@ -88,6 +88,7 @@ add_library( gle_core STATIC
    src/core/RomCopy.cpp
    src/core/RomFiles.cpp
    src/core/Snapshot.cpp
+   src/core/SnapshotSource.cpp
    src/core/Sync.cpp
    src/core/Systems.cpp
 )
