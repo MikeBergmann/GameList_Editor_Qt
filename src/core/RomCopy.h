@@ -1,5 +1,6 @@
 #pragma once
 
+#include "MasterSource.h"
 #include "Result.h"
 
 #include <QString>
@@ -28,7 +29,8 @@ struct RomCopyPlan
 // when missing on the target or of another size. A folder ROM is a problem, not a copy.
 // Limitation: size only, no hash; a same-size changed ROM is not noticed. Upgrade: MD5 when sizes match.
 // Limitation: other multi-file formats are copied as the listed file only.
-RomCopyPlan planRomCopy( const QString& aSourceDir, const QString& aTargetDir, const QString& aRomLink );
+RomCopyPlan planRomCopy( const QString& aSourceDir, const QString& aTargetDir, const QString& aRomLink,
+                         const MasterSource& aSource = LocalSource() );
 
 // Each file is staged as *.gle-new and swapped in, so a broken copy never costs the old
 // file. aProgress runs before each file; returning false cancels with an Error.

@@ -80,6 +80,7 @@ add_library( gle_core STATIC
    src/core/GamelistFilter.cpp
    src/core/GamelistModel.cpp
    src/core/ImageOps.cpp
+   src/core/MasterSource.cpp
    src/core/MediaOps.cpp
    src/core/NameEdit.cpp
    src/core/PathUtil.cpp

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game.h"
+#include "MasterSource.h"
 #include "RomCopy.h"
 #include "Systems.h"
 
@@ -71,7 +72,8 @@ using SyncProgress = std::function<bool( const QString& aMessage )>;
 // aDone of aTotal systems are finished; the message names the one being read.
 using PlanProgress = std::function<bool( const QString& aMessage, int aDone, int aTotal )>;
 
-SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress = {} );
+SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress = {},
+                       const MasterSource& aSource = LocalSource() );
 
 // Loads and compares every pair; nothing is written. Progress runs before each game, so a
 // slow media hash shows which game it is on; a canceled plan is empty.

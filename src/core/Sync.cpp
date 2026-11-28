@@ -26,12 +26,12 @@ QHash<QString, int> romIndex( const Gamelist& aList, bool aFoldsCase )
 }
 
 // Same size, then same MD5. A missing target differs.
-bool mediaDiffers( const QString& aSource, const QString& aTarget )
+bool mediaDiffers( const MasterSource& aMaster, const QString& aSource, const QString& aTarget )
 {
    const QFileInfo target( aTarget );
-   if ( !target.exists() || target.size() != QFileInfo( aSource ).size() )
+   if ( !target.exists() || target.size() != aMaster.size( aSource ) )
       return true;
-   return fileHash( aSource, QCryptographicHash::Md5 ) != fileHash( aTarget, QCryptographicHash::Md5 );
+   return aMaster.md5( aSource ) != fileHash( aTarget, QCryptographicHash::Md5 );
 }
 
 struct MediaVerdict
@@ -41,7 +41,8 @@ struct MediaVerdict
 };
 
 // aTargetGame is null for a game the target does not have yet.
-MediaVerdict judgeMedia( const Game& aSource, const Game* aTargetGame, bool aIsImage, bool aTargetEsde )
+MediaVerdict judgeMedia( const MasterSource& aMaster, const Game& aSource, const Game* aTargetGame, bool aIsImage,
+                         bool aTargetEsde )
 {
    const bool sourceMissing = aIsImage ? aSource.missingImage : aSource.missingVideo;
    if ( sourceMissing )
@@ -64,7 +65,8 @@ MediaVerdict judgeMedia( const Game& aSource, const Game* aTargetGame, bool aIsI
    if ( unreadable )
       return {};
 
-   return { mediaDiffers( source, aIsImage ? aTargetGame->physicalImagePath : aTargetGame->physicalVideoPath ), {} };
+   return { mediaDiffers( aMaster, source, aIsImage ? aTargetGame->physicalImagePath : aTargetGame->physicalVideoPath ),
+            {} };
 }
 
 // Why a master game stays off the plan; empty when it can go on.
@@ -92,8 +94,8 @@ QString rejection( const Game& aSource, bool aDuplicate, bool aOnTarget )
 
 // What one master game needs on the target (aTargetIndex -1: it is new there). The problems
 // of its ROM files and media, and the ROM bytes, are added to aPlan.
-SyncGame planGame( SystemPlan& aPlan, const Gamelist& aMaster, const Gamelist& aTarget, int aSourceIndex,
-                   int aTargetIndex )
+SyncGame planGame( SystemPlan& aPlan, const MasterSource& aSource, const Gamelist& aMaster, const Gamelist& aTarget,
+                   int aSourceIndex, int aTargetIndex )
 {
    const Game& source = aMaster.at( aSourceIndex );
    SyncGame game;
@@ -107,7 +109,7 @@ SyncGame planGame( SystemPlan& aPlan, const Gamelist& aMaster, const Gamelist& a
                  syncedFields();
 
    if ( aPlan.copyRoms && !source.isOrphan ) {
-      game.rom = planRomCopy( aMaster.romDir(), romDirOf( aPlan.pair.target ), source.romPath );
+      game.rom = planRomCopy( aMaster.romDir(), romDirOf( aPlan.pair.target ), source.romPath, aSource );
       aPlan.problems << game.rom.problems;
       aPlan.romBytes += game.rom.bytes;
    }
@@ -115,7 +117,7 @@ SyncGame planGame( SystemPlan& aPlan, const Gamelist& aMaster, const Gamelist& a
    const Game* existing = aTargetIndex < 0 ? nullptr : &aTarget.at( aTargetIndex );
    const bool targetEsde = !aPlan.pair.target.mediaDir.isEmpty();
    for ( const bool isImage : { true, false } ) {
-      const MediaVerdict verdict = judgeMedia( source, existing, isImage, targetEsde );
+      const MediaVerdict verdict = judgeMedia( aSource, source, existing, isImage, targetEsde );
       if ( !verdict.problem.isEmpty() )
          aPlan.problems << verdict.problem;
       if ( !verdict.copy )
@@ -306,7 +308,7 @@ QVector<SystemPair> pairSystems( const QVector<SystemEntry>& aMaster, const QStr
    return pairs;
 }
 
-SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress )
+SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress, const MasterSource& aSource )
 {
    SystemPlan plan;
    plan.pair = aPair;
@@ -366,7 +368,7 @@ SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress )
       if ( targetIndex >= 0 )
          matched.insert( targetIndex );
 
-      const SyncGame game = planGame( plan, master, target, i, targetIndex );
+      const SyncGame game = planGame( plan, aSource, master, target, i, targetIndex );
       if ( targetIndex < 0 || game.fields || !game.rom.files.isEmpty() ||
                  !game.imageSource.isEmpty() || !game.videoSource.isEmpty() )
          plan.games.append( game );
