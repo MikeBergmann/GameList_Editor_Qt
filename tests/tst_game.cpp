@@ -74,7 +74,7 @@ TEST( Game, FormatsGamelistDateTimesForDisplay )
 TEST( Assets, QrcIsCompiledIntoTheBinary )
 {
    EXPECT_TRUE( QFile::exists( QStringLiteral( ":/DefaultPictures/default.png" ) ) );
-   EXPECT_EQ( QDir( QStringLiteral( ":/SystemsLogos" ) ).entryList( QDir::Files ).size(), 77 );
+   EXPECT_EQ( QDir( QStringLiteral( ":/SystemsLogos" ) ).entryList( QDir::Files ).size(), 79 );
 }
 
 }  // namespace

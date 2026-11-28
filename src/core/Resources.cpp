@@ -85,8 +85,8 @@ constexpr SystemInfo Cst_Systems[] = {
    { skTG,           "PC Engine",                 "tg16",          "pcengine.png",      "31",  "NEC TurboGrafx-16"                   },
    { skTGCD,         "PC Engine CD",              "tg16cd",        "pcenginecd.png",    "114", "NEC TurboGrafx-CD"                   },
    { skPSPM,         "PSP Minis",                 "pspminis",      "pspminis.png",      "172", "Sony PSP Minis"                      },
-   { skWindows,      "Windows",                   "windows",       "other.png",         "138", "Windows"                             },
-   { skAndroid,      "Android",                   "android",       "other.png",         "63",  "Android"                             },
+   { skWindows,      "Windows",                   "windows",       "windows.png",       "138", "Windows"                             },
+   { skAndroid,      "Android",                   "android",       "android.png",       "63",  "Android"                             },
    { skOther,        "Other",                     "",              "other.png",         "0",   ""                                    },
 };
 // clang-format on
