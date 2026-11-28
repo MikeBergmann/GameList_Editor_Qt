@@ -86,6 +86,7 @@ add_library( gle_core STATIC
    src/core/Resources.cpp
    src/core/RomCopy.cpp
    src/core/RomFiles.cpp
+   src/core/Snapshot.cpp
    src/core/Sync.cpp
    src/core/Systems.cpp
 )
@@ -196,6 +197,7 @@ add_executable( tests
    tests/tst_romfiles.cpp
    tests/tst_scraper.cpp
    tests/tst_scrapepanel.cpp
+   tests/tst_snapshot.cpp
    tests/tst_sync.cpp
    tests/tst_systems.cpp
    Resources/assets.qrc
