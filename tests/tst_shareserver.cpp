@@ -1,6 +1,8 @@
 #include "GamelistFixture.h"
 #include "QtPrinters.h"
+#include "ShareClient.h"
 #include "ShareServer.h"
+#include "Sync.h"
 
 #include <gtest/gtest.h>
 
@@ -164,3 +166,84 @@ TEST( ShareServer, EachStartMakesANewCode )
 }
 
 }  // namespace
+
+QByteArray readAll( const QString& aPath )
+{
+   QFile file( aPath );
+   return file.open( QIODevice::ReadOnly ) ? file.readAll() : QByteArray();
+}
+
+TEST( ShareClient, ListsSystemsAndReadsASnapshotWithTheCode )
+{
+   Share share;
+   const ShareClient client( QStringLiteral( "127.0.0.1" ), share.port, share.server.pairingCode() );
+
+   const Result<QVector<ShareClient::RemoteSystem>> systems = client.systems();
+   ASSERT_TRUE( systems ) << systems.error().toStdString();
+   ASSERT_EQ( systems.value().size(), 1 );
+   EXPECT_EQ( systems.value().first().folder, QStringLiteral( "snes" ) );
+
+   const Result<SystemSnapshot> snapshot = client.snapshot( 0 );
+   ASSERT_TRUE( snapshot ) << snapshot.error().toStdString();
+   EXPECT_EQ( snapshot.value().gamelist, Cst_Gamelist );
+}
+
+TEST( ShareClient, ReportsAWrongCodeAndAnUnreachableHost )
+{
+   Share share;
+   const Result<QVector<ShareClient::RemoteSystem>> refused =
+      ShareClient( QStringLiteral( "127.0.0.1" ), share.port, QStringLiteral( "WRONGCOD" ) ).systems();
+   ASSERT_FALSE( refused );
+   EXPECT_NE( refused.error().indexOf( QStringLiteral( "pairing code" ) ), -1 );
+
+   const QString code = share.server.pairingCode();
+   share.server.stop();
+   EXPECT_FALSE( ShareClient( QStringLiteral( "127.0.0.1" ), share.port, code ).systems() );
+}
+
+TEST( ShareClient, ADownloadWithTheWrongSizeLeavesNoFile )
+{
+   Share share;
+   const ShareClient client( QStringLiteral( "127.0.0.1" ), share.port, share.server.pairingCode() );
+   const Result<SystemSnapshot> snapshot = client.snapshot( 0 );
+   ASSERT_TRUE( snapshot );
+
+   QTemporaryDir out;
+   const QString destination = out.filePath( QStringLiteral( "a/b.bin" ) );
+   EXPECT_TRUE( client.download( 0, 0, destination, snapshot.value().files.at( 0 ).size ) );
+   EXPECT_TRUE( QFileInfo::exists( destination ) );
+
+   EXPECT_FALSE( client.download( 0, 0, destination, snapshot.value().files.at( 0 ).size + 1 ) );
+   EXPECT_FALSE( QFileInfo::exists( destination ) );
+}
+
+TEST( ShareClient, ASyncOverTheNetworkPutsTheMastersGamesRomsAndMediaOnTheTarget )
+{
+   Share share;
+   QTemporaryDir targetRoot;
+   const SystemEntry target = systemAt( targetRoot.path(), QStringLiteral( "snes" ) );
+   ASSERT_TRUE( createGamelist( target.gamelistPath ) );
+
+   const ShareClient client( QStringLiteral( "127.0.0.1" ), share.port, share.server.pairingCode() );
+   const Result<std::shared_ptr<SnapshotSource>> source = openRemoteSource( client, 0 );
+   ASSERT_TRUE( source ) << source.error().toStdString();
+
+   SystemPair pair;
+   pair.source = source.value()->system();
+   pair.target = target;
+   pair.targetExists = true;
+   const SystemPlan plan = planSystem( pair, {}, *source.value() );
+   const SystemReport report = applySystem( plan, {}, source.value().get() );
+
+   EXPECT_TRUE( report.ok() ) << report.error.toStdString();
+   EXPECT_EQ( report.added, 2 ) << "Sonic and Sonic in sub/; Vanished has no ROM";
+   EXPECT_EQ( report.mediaCopied, 2 );
+   EXPECT_EQ( readAll( targetRoot.filePath( QStringLiteral( "snes/Sonic.zip" ) ) ), QByteArray( "rom" ) );
+
+   Gamelist synced;
+   ASSERT_TRUE( synced.load( target ) );
+   EXPECT_EQ( synced.at( 0 ).name, QStringLiteral( "Sonic The Hedgehog" ) );
+   EXPECT_FALSE( synced.at( 0 ).missingImage );
+   EXPECT_FALSE( synced.at( 0 ).missingVideo );
+   EXPECT_EQ( readAll( synced.at( 0 ).physicalVideoPath ), QByteArray( "mp4" ) );
+}

@@ -130,6 +130,7 @@ add_library( gle_scraper STATIC
    src/scraper/LaunchBoxDump.cpp
    src/scraper/NetUtil.cpp
    src/scraper/Scraper.cpp
+   src/scraper/ShareClient.cpp
    src/scraper/ShareServer.cpp
    src/scraper/Unzip.cpp
 )
