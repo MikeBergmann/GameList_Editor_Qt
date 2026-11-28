@@ -14,6 +14,8 @@ Page {
          list.currentIndex = games.currentRow()
          list.positionViewAtIndex( list.currentIndex, ListView.Contain )
       }
+      // A new filter moves the rows, so the highlight is re-pointed at the selected game.
+      function onFilterChanged() { list.currentIndex = games.currentRow() }
    }
 
    Component { id: editPage; EditPage {} }
@@ -81,7 +83,12 @@ Page {
             Layout.fillWidth: true
             model: games.categoryNames
             currentIndex: games.category
-            onActivated: ( aIndex ) => games.category = aIndex
+            // The "same as" categories compare against the selected game: take the highlighted row.
+            onActivated: ( aIndex ) => {
+               if ( list.currentIndex >= 0 && list.currentIndex < list.count )
+                  games.select( list.currentIndex )
+               games.category = aIndex
+            }
             KeyNavigation.right: page.wide ? list : null
 
             // A on the pad is Enter, which a stock ItemDelegate ignores.
