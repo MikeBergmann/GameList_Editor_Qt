@@ -23,7 +23,13 @@ const Key Cst_Keys[] = {
    { "language", Cst_IniLanguage },       { "proxyUse", Cst_IniProxyUse },
    { "proxyServer", Cst_IniProxyServer }, { "proxyPort", Cst_IniProxyPort },
    { "proxyUser", Cst_IniProxyUser },     { "proxyPwd", Cst_IniProxyPwd },
+   { "godMode", Cst_IniGodMode },         { "deleteWoPrompt", Cst_IniDelWoPrompt },
 };
+
+bool isFlag( QLatin1StringView aIni )
+{
+   return aIni == Cst_IniProxyUse || aIni == Cst_IniGodMode || aIni == Cst_IniDelWoPrompt;
+}
 
 }  // namespace
 
@@ -48,7 +54,9 @@ QVariantMap SettingsController::values() const
 
    result[QStringLiteral( "language" )] = static_cast<int>(
       langFromIndex( settings.value( Cst_IniLanguage, Cst_IniLanguageDefault ).toInt() ) );
-   result[QStringLiteral( "proxyUse" )] = settings.value( Cst_IniProxyUse, false ).toBool();
+   for ( const Key& key : Cst_Keys )
+      if ( isFlag( key.ini ) )
+         result[QLatin1String( key.name )] = settings.value( key.ini, false ).toBool();
    // 0 is stored for "no port given"; show it as an empty field.
    const int port = settings.value( Cst_IniProxyPort, 0 ).toInt();
    result[QStringLiteral( "proxyPort" )] = port > 0 ? QString::number( port ) : QString();
@@ -64,7 +72,7 @@ void SettingsController::setValue( const QString& aKey, const QVariant& aValue )
       QVariant value = aValue;
       if ( key.ini == Cst_IniLanguage )
          value = static_cast<int>( langFromIndex( aValue.toInt() ) );
-      else if ( key.ini == Cst_IniProxyUse )
+      else if ( isFlag( key.ini ) )
          value = aValue.toBool();
       else if ( key.ini == Cst_IniProxyPort )
          // "0" means no port given, and an empty value would read back as an empty string.

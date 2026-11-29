@@ -111,6 +111,21 @@ bool GamesController::step( int aDelta )
    return true;
 }
 
+void GamesController::removed()
+{
+   const int row = qMax( 0, currentRow() );
+
+   FCurrent = -1;
+   FFilter.reference = -1;
+   FModel.setGamelist( FLibrary->gamelist() );
+   apply();
+
+   if ( FProxy.rowCount() > 0 )
+      select( qMin( row, FProxy.rowCount() - 1 ) );
+   else
+      emit currentChanged();
+}
+
 void GamesController::apply()
 {
    FModel.setFilter( FFilter );

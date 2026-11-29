@@ -48,6 +48,9 @@ public:
    Q_INVOKABLE bool step( int aDelta );
    // The games changed under the list (an edit can rename a row or move it out of the filter).
    void refresh() { FModel.refresh(); }
+   // Games were removed from the Gamelist, which renumbered the rest: resets the model and
+   // selects the neighbour of the selected game (none when the list is empty).
+   void removed();
 
 signals:
    void filterChanged();

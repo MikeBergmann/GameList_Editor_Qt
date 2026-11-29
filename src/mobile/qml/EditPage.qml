@@ -28,6 +28,14 @@ Page {
       { key: "", label: "Remove video", type: "removeVideo" },
       { key: "", label: "More info", type: "moreInfo" }
    ]
+   readonly property var godRows: [ { key: "", label: "Delete game", type: "deleteGame" } ]
+   readonly property var allRows: settings.values.godMode ? rows.concat( godRows ) : rows
+
+   function removeGame( aDeleteFiles ) {
+      edit.deleteGame( aDeleteFiles )
+      if ( games.current < 0 )
+         page.StackView.view.pop()
+   }
 
    function requestClose() {
       leaveDialog.pendingStep = 0
@@ -77,6 +85,11 @@ Page {
          const picker = page.StackView.view.push( browserPage,
             { suffixes: isImage ? [ "png", "jpg", "jpeg", "webp" ] : [ "mp4" ] } )
          picker.picked.connect( ( aPath ) => isImage ? edit.changeImage( aPath ) : edit.changeVideo( aPath ) )
+      } else if ( aRow.type === "deleteGame" ) {
+         if ( settings.values.deleteWoPrompt )
+            page.removeGame( true )
+         else
+            gameDialog.open()
       } else if ( aRow.type === "removeImage" || aRow.type === "removeVideo" ) {
          deleteDialog.what = aRow.type
          deleteDialog.open()
@@ -118,6 +131,18 @@ Page {
       onChosen: ( aChoice ) => {
          if ( aChoice === 0 )
             what === "removeImage" ? edit.removeImage() : edit.removeVideo()
+         list.forceActiveFocus()
+      }
+   }
+
+   AskDialog {
+      id: gameDialog
+      message: "Remove \"" + ( edit.values.name || "" ) + "\" from the gamelist? You can also delete its ROM "
+               + "and media (to the trash where there is one), unless another game uses them."
+      choices: [ "Entry only", "Entry and files", "Cancel" ]
+      onChosen: ( aChoice ) => {
+         if ( aChoice === 0 || aChoice === 1 )
+            page.removeGame( aChoice === 1 )
          list.forceActiveFocus()
       }
    }
@@ -329,7 +354,7 @@ Page {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            model: page.rows
+            model: page.allRows
             KeyNavigation.up: backBtn
             header: page.wide ? null : pictureHeader
             Keys.onLeftPressed: page.goTo( -1 )
