@@ -106,6 +106,7 @@ private:
    void setBusy( bool aBusy, int aTotal = 0 );
    void post( const QString& aMessage, int aProgress );
    void awake();
+   QVector<FoundShare> otherShares() const;
    SyncProgress relay( bool aCount );
    void run( const std::function<void()>& aWork, const std::function<void()>& aDone );
 

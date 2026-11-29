@@ -427,7 +427,7 @@ void runWorker( QWidget* aParent, const QString& aTitle, int aMaximum,
 
 }  // namespace
 
-QString pullFromOtherInstance( QWidget* aParent )
+QString pullFromOtherInstance( QWidget* aParent, const QString& aOpenRoot )
 {
    const QString title = QStringLiteral( "GameList Editor Qt" );
    Frm_Connect connectDialog( aParent );
@@ -435,7 +435,9 @@ QString pullFromOtherInstance( QWidget* aParent )
       return {};
 
    const QString targetRoot =
-      QFileDialog::getExistingDirectory( aParent, QStringLiteral( "Sync into folder" ), QDir::homePath() );
+      !aOpenRoot.isEmpty()
+         ? aOpenRoot
+         : QFileDialog::getExistingDirectory( aParent, QStringLiteral( "Sync into folder" ), QDir::homePath() );
    if ( targetRoot.isEmpty() )
       return {};
 

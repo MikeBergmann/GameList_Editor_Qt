@@ -10,7 +10,7 @@
 #include <QNetworkInterface>
 #include <QSettings>
 #include <QThread>
-
+#include <algorithm>
 #include <functional>
 
 namespace {
@@ -73,12 +73,26 @@ SyncController::SyncController( LibraryController* aLibrary, QObject* aParent )
    : QObject( aParent ), FLibrary( aLibrary )
 {
    connect( &FFinder, &ShareFinder::changed, this, &SyncController::foundChanged );
+   connect( this, &SyncController::sharingChanged, this, &SyncController::foundChanged );
+}
+
+QVector<FoundShare> SyncController::otherShares() const
+{
+   QVector<FoundShare> shares = FFinder.shares();
+   if ( !FServer )
+      return shares;
+   const QList<QHostAddress> own = QNetworkInterface::allAddresses();
+   shares.erase( std::remove_if( shares.begin(), shares.end(), [&]( const FoundShare& aShare ) {
+                    return aShare.port == FPort && own.contains( QHostAddress( aShare.host ) );
+                 } ),
+                 shares.end() );
+   return shares;
 }
 
 QVariantList SyncController::found() const
 {
    QVariantList list;
-   for ( const FoundShare& share : FFinder.shares() ) {
+   for ( const FoundShare& share : otherShares() ) {
       list << QVariantMap{ { QStringLiteral( "text" ), QStringLiteral( "%1 (%2:%3)" ).arg( share.name, share.host ).arg( share.port ) },
                            { QStringLiteral( "host" ), share.host },
                            { QStringLiteral( "port" ), share.port } };
@@ -101,7 +115,7 @@ void SyncController::stopFinding()
 
 void SyncController::choose( int aIndex )
 {
-   const QVector<FoundShare> shares = FFinder.shares();
+   const QVector<FoundShare> shares = otherShares();
    if ( aIndex < 0 || aIndex >= shares.size() )
       return;
    setHost( shares.at( aIndex ).host );

@@ -379,6 +379,21 @@ TEST( SyncPlan, AGameMatchesWhateverTheCaseWhenTheTargetVolumeFoldsIt )
    EXPECT_TRUE( roots.plan().isEmpty() ) << "no duplicate game for a case difference";
 }
 
+TEST( SyncPlan, AFolderPairsWhateverTheCaseWhenTheTargetVolumeFoldsIt )
+{
+   if ( !filesystemIsCaseInsensitive() )
+      GTEST_SKIP() << "filesystem keeps case";
+
+   Roots roots;
+   putSystem( roots.master(), "MAME", game( "a.zip", "A" ), { "a.zip" } );
+   putSystem( roots.target(), "mame", game( "a.zip", "A" ), { "a.zip" } );
+
+   const QVector<SystemPair> pairs = pairSystems( scanSystems( roots.master() ), roots.target() );
+
+   ASSERT_EQ( pairs.size(), 1 );
+   EXPECT_TRUE( pairs[0].targetExists ) << "MAME is the existing mame folder, not a system to create";
+}
+
 QByteArray fileText( const QString& aPath )
 {
    QFile file( aPath );

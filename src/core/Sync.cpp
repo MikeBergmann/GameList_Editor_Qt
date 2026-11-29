@@ -8,6 +8,8 @@
 #include <QHash>
 #include <QSet>
 
+#include <algorithm>
+
 namespace {
 
 // By the file's case on disk, so a Windows link matches the file a sync copied.
@@ -303,6 +305,11 @@ QVector<SystemPair> pairSystems( const QVector<SystemEntry>& aMaster, const QStr
    applySystemMap( candidates );
    QVector<bool> taken( candidates.size(), false );
 
+   // Windows and Android folders differ in case (MAME vs mame) but are one folder on a folding volume.
+   const bool foldsCase = std::any_of( candidates.cbegin(), candidates.cend(), []( const SystemEntry& aCandidate ) {
+      return volumeFoldsCase( aCandidate.gamelistPath );
+   } );
+
    const auto claim = [&]( const auto& aMatches ) -> int {
       for ( int i = 0; i < candidates.size(); ++i ) {
          if ( !taken[i] && aMatches( candidates.at( i ) ) ) {
@@ -317,7 +324,7 @@ QVector<SystemPair> pairSystems( const QVector<SystemEntry>& aMaster, const QStr
    QVector<int> found( aMaster.size(), -1 );
    for ( int i = 0; i < aMaster.size(); ++i ) {
       const QString& folder = aMaster.at( i ).folderName;
-      found[i] = claim( [&]( const SystemEntry& aTarget ) { return aTarget.folderName == folder; } );
+      found[i] = claim( [&]( const SystemEntry& aTarget ) { return fileKey( aTarget.folderName, foldsCase ) == fileKey( folder, foldsCase ); } );
    }
    for ( int i = 0; i < aMaster.size(); ++i ) {
       const SystemKind kind = aMaster.at( i ).kind;

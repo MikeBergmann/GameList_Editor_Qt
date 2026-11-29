@@ -46,6 +46,6 @@ void exportGamesList( QWidget* aParent, const Gamelist& aGamelist, const QString
 void syncToOtherFolder( QWidget* aParent, const QString& aMasterRoot );
 
 // Reads another instance's shared library (address and pairing code asked first), reviews, then
-// syncs it into a root the user picks, on a worker thread. Returns that root, empty when
-// nothing was done, so the caller can reload it if it is the open one.
-QString pullFromOtherInstance( QWidget* aParent );
+// syncs it into aOpenRoot, or into a root the user picks when that is empty, on a worker thread.
+// Returns that root, empty when nothing was done, so the caller can reload it if it is the open one.
+QString pullFromOtherInstance( QWidget* aParent, const QString& aOpenRoot );

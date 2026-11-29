@@ -52,6 +52,15 @@ Page {
       }
    }
 
+   function toggle( aIndex ) {
+      const row = picks.get( aIndex )
+      if ( !row || !row.usable )
+         return
+      const now = !row.ticked
+      picks.setProperty( aIndex, "ticked", now )
+      picked += now ? 1 : -1
+   }
+
    function usableCount() {
       let n = 0
       for ( let i = 0; i < picks.count; ++i )
@@ -174,31 +183,38 @@ Page {
          model: picks
          KeyNavigation.up: backBtn
 
-         delegate: CheckDelegate {
+         // A on the pad ticks the current row; tapping a row only selects it, for Details.
+         Keys.onReturnPressed: page.toggle( currentIndex )
+         Keys.onEnterPressed: page.toggle( currentIndex )
+
+         delegate: ItemDelegate {
+            id: row
             required property int index
             required property string label
             required property bool usable
             required property bool ticked
 
             width: ListView.view.width
-            text: label.replace( /&/g, "&&" )
-            enabled: usable
-            contentItem: Label {
-               rightPadding: parent.indicator.width + parent.spacing
-               text: parent.text
-               wrapMode: Text.Wrap
-               verticalAlignment: Text.AlignVCenter
-               color: parent.palette.text
-            }
             highlighted: ListView.isCurrentItem
-            checkable: false
-            checked: ticked
+            onClicked: list.currentIndex = index
 
-            onClicked: {
-               const now = !ticked
-               list.currentIndex = index
-               picks.setProperty( index, "ticked", now )
-               page.picked += now ? 1 : -1
+            contentItem: RowLayout {
+               Label {
+                  Layout.fillWidth: true
+                  text: row.label
+                  wrapMode: Text.Wrap
+                  verticalAlignment: Text.AlignVCenter
+                  opacity: row.usable ? 1 : 0.5
+               }
+               CheckBox {
+                  enabled: row.usable
+                  focusPolicy: Qt.NoFocus
+                  checked: row.ticked
+                  onClicked: {
+                     list.currentIndex = row.index
+                     page.toggle( row.index )
+                  }
+               }
             }
          }
       }

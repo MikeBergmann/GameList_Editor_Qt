@@ -91,7 +91,7 @@ void Frm_Editor::buildMenu()
    actions->addAction( QStringLiteral( "Sync from another device..." ), this, [this] {
       if ( !confirmLeaveEdits() )
          return;
-      const QString root = pullFromOtherInstance( this );
+      const QString root = pullFromOtherInstance( this, FRootPath );
       if ( !root.isEmpty() && !FRootPath.isEmpty() && sameLocation( root, FRootPath ) )
          openRootFolder( FRootPath );
    } );
