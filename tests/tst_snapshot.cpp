@@ -39,7 +39,8 @@ TEST( Snapshot, ListsTheFilesTheGamelistResolvesTo )
 TEST( Snapshot, HashesRomsOnlyWhenAsked )
 {
    Fixture fixture;
-   const SnapshotFile* plain = find( buildSnapshot( fixture.snes ).value(), QStringLiteral( "Sonic.zip" ) );
+   const SystemSnapshot unhashed = buildSnapshot( fixture.snes ).value();
+   const SnapshotFile* plain = find( unhashed, QStringLiteral( "Sonic.zip" ) );
    ASSERT_NE( plain, nullptr );
    EXPECT_TRUE( plain->md5.isEmpty() );
 
