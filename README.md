@@ -145,13 +145,14 @@ cmake --build build-android
 - [x] Actions → Selection: add to or remove from Favorites and Hidden, and the Advanced name editor (trim, case, prefix/suffix on every selected game)
 - [x] ES-DE folders (see below)
 - [x] Sync to another folder, ES-DE or legacy in either direction (see below)
+- [x] Sync from another device over the local network, desktop and Android (see [Network sync](#network-sync))
 - [x] Android version, early (see below)
 
-### LaunchBox
+## LaunchBox
 
 Scraping from LaunchBox works offline against a LaunchBox metadata dump. Pick LaunchBox as the source and press **Refresh LaunchBox DB** once to download it into the app's cache (several hundred MB unpacked); pressing it again only downloads when the dump has changed. The first scrape for each platform builds an index, which takes a while. Unlike screenscraper.fr it gives no video and has no CRC lookup.
 
-### ES-DE
+## ES-DE
 
 Choose the ES-DE folder (the one holding `gamelists` and `settings`) instead of a ROM folder:
 
@@ -169,7 +170,9 @@ The ROM folder used is `ROMDirectory` from `es_settings.xml`, else the `ROMs` fo
 
 Current limitation: A scraped picture is saved as the cover, no matter which type you pick.
 
-### Sync
+## Sync
+
+### Folder Sync
 
 Actions → Sync to other folder... copies the open folder into another folder, one way. Either side can be ES-DE or a legacy layout. Two-way merge is not planned: I don’t want to design rules for which side wins per field, and I assume the library is the user’s only copy, so I do not want to delete.
 
@@ -183,16 +186,44 @@ Pitfalls:
 
 - Stop EmulationStation on the target first: it rewrites its gamelists on exit.
 - Folder ROMs (ScummVM and the like) are not synced: they are listed, and their ROM folder is not copied. Fields and media of a folder ROM that the target already lists are still updated.
-- Android over MTP is not a file path on Windows: use a card reader, a share, or a local copy. ES-DE on Android often keeps app data in internal storage and ROMs on the SD card; both must be reachable from the PC.
+- Android over MTP is not a file path on Windows: use a card reader, a share, a local copy, or [Network sync](#network-sync). ES-DE on Android often keeps app data in internal storage and ROMs on the SD card; both must be reachable from the PC.
 - Screenshots, marquees, and other ES-DE media types aren't synced yet.
 
-### Android
+### Network Sync
+
+If you don't have access to the source and target folders on the same machine, you can use Network Sync to perform the same one-way sync between two devices. For example, between two Android Phones or between your Linux machine and your Android Gaming Handheld. The sending side opens a server that the receiver pulls from. Only the receiver can change its files.
+
+**Send**, on the device with the library you want to share:
+
+Linux/Windows Desktop: open the folder, then Actions → Share this library... The window shows the IP address, the port, and a 6-digit pairing code.
+
+Android: Network (on the systems page) → Send: Share this library. The screen stays on while sharing.
+
+**Recieve**, on the device to copy to:
+
+Linux/Windows Desktop: Actions → Sync from another device... It syncs into the currently open library, or prompts you to choose a folder if no library is open.
+
+Android: open a libary, then Network → Receive: sync from the other device.
+
+You may pick the sending device from the list of devices found on the network, or type its address and port, then enter the pairing code.
+
+As in the folder sync you have the option to review. Nothing is written before you confirm.
+
+Some technical notes:
+
+- Sharing devices are found by UDP broadcast on port 47820. This only works on the local subnet, and some routers and guest Wi-Fi may block it. In this case please type the address/port manually. The share itself listens on a free port that changes each time. Your desktop firewall may ask to allow the app.
+- Each share needs a new pairing code. After 10 wrong codes sharing stops; share again for a new code.
+- **No encryption:** the code and the files cross the network are not encrypted in any way. The transport is plain HTTP, so please use it only on network you trust.
+- Keep the sending side open and do not edit its library while the other side syncs.
+
+## Android
 
 A touch and gamepad front end for phones and handhelds. It has been tried on a Retroid Pocket 5 (Android 13) and a Samsung Galaxy A72 (Android 14). It is an early version. CI builds a debug APK and keeps it as a workflow artifact (`GameListEditor-apk`, no scraping credentials). Release APKs are signed and published by hand, or build it yourself.
 
 - **Same core:** it uses the same `gle_core` and `gle_scraper` as the desktop app, with a new Qt Quick (QML) front end on top. The Widgets UI is not built on Android.
 - **Works today:** browse systems and games, search and filter, edit and save a game, change or remove its picture and video, play the video, previous/next game, scrape from screenscraper.fr or LaunchBox, and the review-based Actions: add missing ROMs, link and rename media, shrink large pictures, delete orphans and duplicates, clean up gamelist backups, and export the games list.
 - **Help and About:** Help is on the systems page, About at the end of Settings.
+- **Network sync:** send and receive under Network on the systems page, see [Network sync](#network-sync).
 - **Not yet:** Sync to another folder, case conversion, region removal and the advanced name editor.
 - **Gamepad:** the D-pad moves the focus, A activates, B goes back, L1/R1 switch to the previous/next game. Touch works as well.
 - **LaunchBox:** works as described in [LaunchBox](#launchbox). Building a platform's index takes about 45 seconds on the Retroid Pocket 5 and **1 to 2 minutes on the Galaxy A72**. The index is kept until you scrape another platform or the dump changes. Android may clear the cache when it is short of space, which means downloading and indexing again. I did not measure Memory on weak phones.
@@ -209,14 +240,13 @@ Known limitations:
 - Unsaved edits are lost if Android kills the app while it is in the background.
 - A scrape cannot be cancelled once started.
 
-### Features to add
+## Features to add
 
 - [ ] Scrape every picture type into its own ES-DE media folder
 - [ ] Auto-Fix invalid media links
 - [ ] Normalize media further, e.g. format
 - [ ] Remove unused media
 - [ ] Sync folder ROMs (ScummVM, etc.); adding them under Add missing ROMs works
-- [ ] Android: Sync, case conversion, region removal and the advanced name editor
 
 ## screenscraper.fr credentials
 
