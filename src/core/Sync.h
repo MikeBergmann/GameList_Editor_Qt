@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game.h"
+#include "MasterSource.h"
 #include "RomCopy.h"
 #include "Systems.h"
 
@@ -71,7 +72,8 @@ using SyncProgress = std::function<bool( const QString& aMessage )>;
 // aDone of aTotal systems are finished; the message names the one being read.
 using PlanProgress = std::function<bool( const QString& aMessage, int aDone, int aTotal )>;
 
-SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress = {} );
+SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress = {},
+                       const MasterSource& aSource = LocalSource() );
 
 // Loads and compares every pair; nothing is written. Progress runs before each game, so a
 // slow media hash shows which game it is on; a canceled plan is empty.
@@ -104,7 +106,9 @@ struct SyncReport
 // A failing system is reported and the next one still runs. Games are found by the indices
 // the plan holds; a master or target changed since then is reported, not guessed at.
 // Limitation: cancel and progress are per file, not per byte; a big ROM runs to its end.
-SystemReport applySystem( const SystemPlan& aPlan, const SyncProgress& aProgress = {} );
+// A null aSource reads the master's own folder; applySync always does.
+SystemReport applySystem( const SystemPlan& aPlan, const SyncProgress& aProgress = {},
+                          MasterSource* aSource = nullptr );
 SyncReport applySync( const SyncPlan& aPlan, const SyncProgress& aProgress = {} );
 
 // How many times applySync will call its progress callback for aPlan, for a progress bar's range.

@@ -80,13 +80,17 @@ add_library( gle_core STATIC
    src/core/GamelistFilter.cpp
    src/core/GamelistModel.cpp
    src/core/ImageOps.cpp
+   src/core/MasterSource.cpp
    src/core/MediaOps.cpp
    src/core/NameEdit.cpp
    src/core/PathUtil.cpp
    src/core/Resources.cpp
    src/core/RomCopy.cpp
    src/core/RomFiles.cpp
+   src/core/Snapshot.cpp
+   src/core/SnapshotSource.cpp
    src/core/Sync.cpp
+   src/core/SyncText.cpp
    src/core/Systems.cpp
 )
 target_include_directories( gle_core PUBLIC src/core )
@@ -127,6 +131,9 @@ add_library( gle_scraper STATIC
    src/scraper/LaunchBoxDump.cpp
    src/scraper/NetUtil.cpp
    src/scraper/Scraper.cpp
+   src/scraper/ShareClient.cpp
+   src/scraper/ShareDiscovery.cpp
+   src/scraper/ShareServer.cpp
    src/scraper/Unzip.cpp
 )
 target_include_directories( gle_scraper PUBLIC src/scraper PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated" )
@@ -141,6 +148,7 @@ add_library( gle_mobile_controllers STATIC
    src/mobile/controllers/LibraryController.cpp
    src/mobile/controllers/ScrapeController.cpp
    src/mobile/controllers/SettingsController.cpp
+   src/mobile/controllers/SyncController.cpp
 )
 target_include_directories( gle_mobile_controllers PUBLIC src/mobile/controllers )
 target_link_libraries( gle_mobile_controllers PUBLIC Qt6::Core Qt6::Gui gle_core gle_scraper )
@@ -158,11 +166,13 @@ add_library( gle_ui STATIC
    src/ui/dialogs/F_About.cpp
    src/ui/dialogs/F_AddRoms.cpp
    src/ui/dialogs/F_AdvNameEditor.cpp
+   src/ui/dialogs/F_Connect.cpp
    src/ui/dialogs/F_ConfigureNetwork.cpp
    src/ui/dialogs/F_Help.cpp
    src/ui/dialogs/F_LinkMedia.cpp
    src/ui/dialogs/F_MoreInfos.cpp
    src/ui/dialogs/F_PickGame.cpp
+   src/ui/dialogs/F_Share.cpp
    src/ui/dialogs/F_Sync.cpp
 )
 target_include_directories( gle_ui PUBLIC src/ui src/ui/dialogs )
@@ -196,6 +206,8 @@ add_executable( tests
    tests/tst_romfiles.cpp
    tests/tst_scraper.cpp
    tests/tst_scrapepanel.cpp
+   tests/tst_shareserver.cpp
+   tests/tst_snapshot.cpp
    tests/tst_sync.cpp
    tests/tst_systems.cpp
    Resources/assets.qrc

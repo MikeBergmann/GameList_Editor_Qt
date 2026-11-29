@@ -5,6 +5,7 @@
 #include "F_ConfigureNetwork.h"
 #include "F_Help.h"
 #include "F_MoreInfos.h"
+#include "F_Share.h"
 #include "GameEditPanel.h"
 #include "GamelistFilter.h"
 #include "GamelistModel.h"
@@ -79,6 +80,21 @@ void Frm_Editor::buildMenu()
          syncToOtherFolder( this, FRootPath );
    } );
    Mnu_Sync->setEnabled( false );
+   Mnu_Share = actions->addAction( QStringLiteral( "Share this library..." ), this, [this] {
+      if ( !confirmLeaveEdits() )
+         return;
+      QVector<SystemEntry> systems = scanSystems( FRootPath );
+      applySystemMap( systems );
+      Frm_Share( this ).Execute( systems );
+   } );
+   Mnu_Share->setEnabled( false );
+   actions->addAction( QStringLiteral( "Sync from another device..." ), this, [this] {
+      if ( !confirmLeaveEdits() )
+         return;
+      const QString root = pullFromOtherInstance( this, FRootPath );
+      if ( !root.isEmpty() && !FRootPath.isEmpty() && sameLocation( root, FRootPath ) )
+         openRootFolder( FRootPath );
+   } );
    actions->addSeparator();
    QMenu* system = actions->addMenu( QStringLiteral( "System" ) );
    // Everything here works on the loaded system, so it starts disabled.
@@ -530,6 +546,7 @@ void Frm_Editor::openRootFolder( const QString& aRootPath )
    Edt_Search->setEnabled( found );
    Mnu_Reload->setEnabled( found );
    Mnu_Sync->setEnabled( found );
+   Mnu_Share->setEnabled( found );
 
    if ( !found ) {
       setSystemActionsEnabled( false );

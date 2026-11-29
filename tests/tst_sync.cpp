@@ -1,6 +1,8 @@
 #include "GamelistFixture.h"
 #include "QtPrinters.h"
 #include "Gamelist.h"
+#include "Snapshot.h"
+#include "SnapshotSource.h"
 #include "Sync.h"
 
 #include <gtest/gtest.h>
@@ -377,6 +379,21 @@ TEST( SyncPlan, AGameMatchesWhateverTheCaseWhenTheTargetVolumeFoldsIt )
    EXPECT_TRUE( roots.plan().isEmpty() ) << "no duplicate game for a case difference";
 }
 
+TEST( SyncPlan, AFolderPairsWhateverTheCaseWhenTheTargetVolumeFoldsIt )
+{
+   if ( !filesystemIsCaseInsensitive() )
+      GTEST_SKIP() << "filesystem keeps case";
+
+   Roots roots;
+   putSystem( roots.master(), "MAME", game( "a.zip", "A" ), { "a.zip" } );
+   putSystem( roots.target(), "mame", game( "a.zip", "A" ), { "a.zip" } );
+
+   const QVector<SystemPair> pairs = pairSystems( scanSystems( roots.master() ), roots.target() );
+
+   ASSERT_EQ( pairs.size(), 1 );
+   EXPECT_TRUE( pairs[0].targetExists ) << "MAME is the existing mame folder, not a system to create";
+}
+
 QByteArray fileText( const QString& aPath )
 {
    QFile file( aPath );
@@ -422,6 +439,122 @@ TEST( SyncApply, LegacyToLegacyAddsGamesFieldsRomsAndMediaThenHasNothingLeftToDo
    EXPECT_EQ( fileText( roots.target( "snes/Mario.zip" ) ), QByteArray( "rom" ) );
 
    EXPECT_TRUE( roots.plan().isEmpty() ) << "a second run has nothing to do";
+}
+
+class FetchingSource : public LocalSource
+{
+public:
+   QStringList fetched;
+   QStringList released;
+
+   Result<QString> materialize( const QString& aPath ) override
+   {
+      fetched << QFileInfo( aPath ).fileName();
+      const QString copy = FDir.filePath( QFileInfo( aPath ).fileName() );
+      writeFile( copy, "fetched:" + fileText( aPath ) );
+      return copy;
+   }
+
+   void release( const QString& aPath ) override
+   {
+      released << QFileInfo( aPath ).fileName();
+      QFile::remove( FDir.filePath( QFileInfo( aPath ).fileName() ) );
+   }
+
+private:
+   QTemporaryDir FDir;
+};
+
+TEST( SyncApply, ARemoteSourceIsAskedForEachFileAndItsBytesLandOnTheTarget )
+{
+   Roots roots;
+   putSystem( roots.master(), "snes", game( "Sonic.zip", "Sonic", "<image>./Sonic.png</image>" ), { "Sonic.zip" } );
+   writeFile( roots.master( "snes/Sonic.png" ), "AAAA" );
+   putSystem( roots.target(), "snes", {}, {} );
+
+   FetchingSource source;
+   const SyncPlan plan = roots.plan();
+   ASSERT_EQ( plan.systems.size(), 1 );
+   const SystemReport report = applySystem( plan.systems.first(), {}, &source );
+
+   EXPECT_TRUE( report.ok() ) << report.error.toStdString();
+   EXPECT_EQ( source.fetched, QStringList( { "Sonic.zip", "Sonic.png" } ) );
+   EXPECT_EQ( source.released, source.fetched );
+   EXPECT_EQ( fileText( roots.target( "snes/Sonic.zip" ) ), QByteArray( "fetched:rom" ) );
+   EXPECT_EQ( report.mediaCopied, 1 );
+}
+
+// Plans and applies one master system through a snapshot of it, as a network sync would.
+SystemReport syncThroughSnapshot( const SystemEntry& aMaster, const SystemEntry& aTarget, SystemPlan* aPlanOut = nullptr )
+{
+   const Result<SystemSnapshot> snapshot = buildSnapshot( aMaster );
+   EXPECT_TRUE( snapshot ) << snapshot.error().toStdString();
+   const Result<std::shared_ptr<SnapshotSource>> source = SnapshotSource::open(
+      snapshot.value(), [&]( int aIndex, const QString& aDestination ) -> Result<> {
+         const QString path = snapshotFilePath( aMaster, snapshot.value(), aIndex );
+         QFile::remove( aDestination );
+         return QFile::copy( path, aDestination ) ? Result<>() : Result<>( Error{ QStringLiteral( "copy failed" ) } );
+      } );
+   EXPECT_TRUE( source ) << source.error().toStdString();
+
+   SystemPair pair;
+   pair.source = source.value()->system();
+   pair.target = aTarget;
+   pair.targetExists = QFileInfo::exists( aTarget.gamelistPath );
+   const SystemPlan plan = planSystem( pair, {}, *source.value() );
+   if ( aPlanOut )
+      *aPlanOut = plan;
+   return applySystem( plan, {}, source.value().get() );
+}
+
+TEST( SyncApply, ASnapshotOfALegacyMasterSyncsRomsDiscTracksAndMediaThenIsQuiet )
+{
+   Roots roots;
+   putSystem( roots.master(), "psx",
+              game( "Disc.cue", "Disc", "<image>./Disc.png</image>" ) + game( "Sonic.zip", "Sonic" ),
+              { "Sonic.zip" } );
+   writeFile( roots.master( "psx/Disc.cue" ), "FILE \"Disc.bin\" BINARY\r\n" );
+   writeFile( roots.master( "psx/Disc.bin" ), "tracktrack" );
+   writeFile( roots.master( "psx/Disc.png" ), "AAAA" );
+   putSystem( roots.target(), "psx", {}, {} );
+
+   const SystemEntry master = scanSystems( roots.master() ).first();
+   const SystemEntry target = systemAt( roots.target(), "psx" );
+   SystemPlan plan;
+   const SystemReport report = syncThroughSnapshot( master, target, &plan );
+
+   EXPECT_EQ( plan.romBytes, 3 + 10 + QFileInfo( roots.master( "psx/Disc.cue" ) ).size() ) << "sizes are the master's";
+   EXPECT_TRUE( report.ok() ) << report.error.toStdString();
+   EXPECT_EQ( report.added, 2 );
+   EXPECT_EQ( report.mediaCopied, 1 );
+   EXPECT_EQ( fileText( roots.target( "psx/Disc.bin" ) ), QByteArray( "tracktrack" ) );
+   const Gamelist synced = loadTarget( roots.target(), "psx" );
+   ASSERT_EQ( synced.count(), 2 );
+   EXPECT_EQ( fileText( synced.at( 0 ).physicalImagePath ), QByteArray( "AAAA" ) );
+
+   SystemPlan again;
+   syncThroughSnapshot( master, target, &again );
+   EXPECT_TRUE( again.isEmpty() ) << "a second run has nothing to do";
+}
+
+TEST( SyncApply, ASnapshotOfAnEsdeMasterSyncsMediaFoundByRomName )
+{
+   Roots roots;
+   roots.makeEsde( roots.master() );
+   writeFile( roots.master( "gamelists/snes/gamelist.xml" ), list( game( "Sonic.zip", "Sonic", "<genre>Platform</genre>" ) ) );
+   writeFile( roots.at( "ROMs/snes/Sonic.zip" ), "rom" );
+   writeFile( roots.master( "downloaded_media/snes/covers/Sonic.jpg" ), "jpg bytes" );
+   putSystem( roots.target(), "snes", {}, {} );
+
+   const SystemReport report =
+      syncThroughSnapshot( scanSystems( roots.master() ).first(), systemAt( roots.target(), "snes" ) );
+
+   EXPECT_TRUE( report.ok() ) << report.error.toStdString();
+   EXPECT_EQ( report.mediaCopied, 1 );
+   const Gamelist target = loadTarget( roots.target(), "snes" );
+   ASSERT_EQ( target.count(), 1 );
+   EXPECT_EQ( target.at( 0 ).genre, QStringLiteral( "Platform" ) );
+   EXPECT_FALSE( target.at( 0 ).missingImage );
 }
 
 TEST( SyncApply, LegacyToEsdeConvertsWhatEsdeCannotReadAndIsThenQuiet )

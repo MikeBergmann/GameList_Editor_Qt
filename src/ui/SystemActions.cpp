@@ -1,23 +1,31 @@
 #include "SystemActions.h"
 
 #include "F_AddRoms.h"
+#include "F_Connect.h"
 #include "F_LinkMedia.h"
 #include "F_Sync.h"
 #include "Gamelist.h"
 #include "MediaOps.h"
 #include "PathUtil.h"
+#include "ShareClient.h"
 
 #include <algorithm>
+#include <atomic>
+#include <memory>
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QEventLoop>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QInputDialog>
 #include <QLocale>
 #include <QMessageBox>
+#include <QMutex>
 #include <QProgressDialog>
+#include <QThread>
+#include <QTimer>
 
 namespace {
 
@@ -367,4 +375,105 @@ void syncToOtherFolder( QWidget* aParent, const QString& aMasterRoot )
    progress.close();
 
    showSyncReport( aParent, report );
+}
+
+namespace {
+
+// Runs aWork on a worker thread under a progress dialog. Its callback returns false once the
+// user cancels. aMaximum 0 shows a busy bar.
+void runWorker( QWidget* aParent, const QString& aTitle, int aMaximum,
+                const std::function<void( const SyncProgress& )>& aWork )
+{
+   QProgressDialog dialog( aTitle, QStringLiteral( "Cancel" ), 0, aMaximum, aParent );
+   dialog.setWindowTitle( aTitle );
+   dialog.setWindowModality( Qt::WindowModal );
+   dialog.setMinimumDuration( 0 );
+   dialog.setMinimumWidth( 420 );
+   dialog.setAutoClose( false );
+   dialog.setAutoReset( false );
+   dialog.setValue( 0 );
+
+   std::atomic<bool> canceled{ false };
+   std::atomic<int> steps{ 0 };
+   QMutex lock;
+   QString message;
+   QObject::connect( &dialog, &QProgressDialog::canceled, &dialog, [&canceled] { canceled = true; } );
+
+   const SyncProgress report = [&]( const QString& aMessage ) {
+      {
+         const QMutexLocker locker( &lock );
+         message = aMessage;
+      }
+      ++steps;
+      return !canceled.load();
+   };
+
+   QThread* worker = QThread::create( [&] { aWork( report ); } );
+   QEventLoop loop;
+   QObject::connect( worker, &QThread::finished, &loop, &QEventLoop::quit );
+   QTimer repaint;
+   QObject::connect( &repaint, &QTimer::timeout, &dialog, [&] {
+      const QMutexLocker locker( &lock );
+      if ( aMaximum > 0 )
+         dialog.setValue( qMin( steps.load(), aMaximum ) );
+      dialog.setLabelText( message );
+   } );
+   repaint.start( 100 );
+   worker->start();
+   loop.exec();
+   worker->wait();
+   delete worker;
+}
+
+}  // namespace
+
+QString pullFromOtherInstance( QWidget* aParent, const QString& aOpenRoot )
+{
+   const QString title = QStringLiteral( "GameList Editor Qt" );
+   Frm_Connect connectDialog( aParent );
+   if ( !connectDialog.Execute() )
+      return {};
+
+   const QString targetRoot =
+      !aOpenRoot.isEmpty()
+         ? aOpenRoot
+         : QFileDialog::getExistingDirectory( aParent, QStringLiteral( "Sync into folder" ), QDir::homePath() );
+   if ( targetRoot.isEmpty() )
+      return {};
+
+   const ShareClient client( connectDialog.host(), connectDialog.port(), connectDialog.code() );
+   RemotePlan prepared;
+   runWorker( aParent, QStringLiteral( "Reading the other device" ), 0,
+              [&]( const SyncProgress& aProgress ) { prepared = planRemote( client, targetRoot, aProgress ); } );
+   if ( prepared.plan.canceled )
+      return {};
+   if ( !prepared.error.isEmpty() ) {
+      QMessageBox::warning( aParent, title, prepared.error );
+      return {};
+   }
+   if ( prepared.plan.systems.isEmpty() ) {
+      QMessageBox::information( aParent, title, QStringLiteral( "Nothing to sync: the target is up to date." ) );
+      return {};
+   }
+
+   const SyncPlan chosen = Frm_Sync( aParent ).Execute( prepared.plan );
+   if ( chosen.systems.isEmpty() )
+      return {};
+
+   SyncReport report;
+   runWorker( aParent, QStringLiteral( "Syncing" ), syncStepCount( chosen ), [&]( const SyncProgress& aProgress ) {
+      for ( const SystemPlan& system : chosen.systems ) {
+         if ( system.isEmpty() )
+            continue;
+         report.systems.append(
+            applySystem( system, aProgress, prepared.sources.value( system.pair.source.folderName ).get() ) );
+         if ( report.systems.last().canceled ) {
+            report.canceled = true;
+            break;
+         }
+      }
+   } );
+
+   showSyncReport( aParent, report );
+   return targetRoot;
 }

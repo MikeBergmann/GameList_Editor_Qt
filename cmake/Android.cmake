@@ -38,9 +38,11 @@ qt_add_qml_module( GameListEditor
       src/mobile/qml/InfoDialog.qml
       src/mobile/qml/KindDialog.qml
       src/mobile/qml/Main.qml
+      src/mobile/qml/NetworkPage.qml
       src/mobile/qml/PermissionPage.qml
       src/mobile/qml/ScrapePage.qml
       src/mobile/qml/SettingsPage.qml
+      src/mobile/qml/SyncReviewPage.qml
       src/mobile/qml/SystemsPage.qml
       src/mobile/qml/TextPage.qml
       src/mobile/qml/VideoDialog.qml

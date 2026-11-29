@@ -8,7 +8,8 @@
 #include <QFileInfo>
 #include <QStorageInfo>
 
-RomCopyPlan planRomCopy( const QString& aSourceDir, const QString& aTargetDir, const QString& aRomLink )
+RomCopyPlan planRomCopy( const QString& aSourceDir, const QString& aTargetDir, const QString& aRomLink,
+                         const MasterSource& aSource )
 {
    RomCopyPlan plan;
    const QDir source( aSourceDir );
@@ -32,9 +33,10 @@ RomCopyPlan planRomCopy( const QString& aSourceDir, const QString& aTargetDir, c
 
       const QString target = physicalPath( aTargetDir, source.relativeFilePath( path ) );
       const QFileInfo existing( target );
-      if ( !existing.exists() || existing.size() != info.size() ) {
-         plan.files.append( { path, target, info.size() } );
-         plan.bytes += info.size();
+      const qint64 size = aSource.size( path );
+      if ( !existing.exists() || existing.size() != size ) {
+         plan.files.append( { path, target, size } );
+         plan.bytes += size;
       }
    }
 
