@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// The ScreenScraper login, scrape language and proxy. Every change is stored at once.
+// The ScreenScraper login, scrape language, proxy and God Mode. Every change is stored at once.
 Page {
    id: page
    StackView.onActivated: list.forceActiveFocus( Qt.TabFocusReason )
@@ -16,6 +16,8 @@ Page {
       { key: "proxyPort", label: "Proxy port", type: "text" },
       { key: "proxyUser", label: "Proxy username", type: "text" },
       { key: "proxyPwd", label: "Proxy password", type: "secret" },
+      { key: "godMode", label: "God Mode (adds a Delete button to a game)", type: "flag" },
+      { key: "deleteWoPrompt", label: "Delete without prompt (files go too)", type: "flag" },
       { key: "", label: "About", type: "about" }
    ]
 

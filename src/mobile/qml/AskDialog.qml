@@ -11,7 +11,7 @@ Dialog {
 
    modal: true
    anchors.centerIn: Overlay.overlay
-   width: Math.min( 360, Overlay.overlay.width - 32 )
+   width: Math.min( 480, Overlay.overlay.width - 32 )
    closePolicy: Popup.CloseOnEscape
    onOpened: buttons.itemAt( 0 ).forceActiveFocus( Qt.TabFocusReason )
 
@@ -23,8 +23,9 @@ Dialog {
          text: dlg.message
          wrapMode: Text.Wrap
       }
-      RowLayout {
-         Layout.alignment: Qt.AlignRight
+      Flow {
+         Layout.fillWidth: true
+         spacing: 8
 
          Repeater {
             id: buttons

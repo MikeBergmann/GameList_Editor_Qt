@@ -221,6 +221,25 @@ bool GameEditController::changeVideo( const QString& aPath )
    return list && game() && finishMedia( list->setVideo( FIndex, aPath ) );
 }
 
+bool GameEditController::deleteGame( bool aDeleteFiles )
+{
+   Gamelist* list = FLibrary->gamelist();
+   if ( !list || !game() )
+      return false;
+
+   const Result<QStringList> removed = list->removeGame( FIndex, aDeleteFiles );
+   if ( !removed ) {
+      setError( removed.error() );
+      return false;
+   }
+
+   FGames->removed();
+   if ( !removed.value().isEmpty() )
+      setError( QStringLiteral( "Removed from the gamelist, but could not delete:\n%1" )
+                   .arg( removed.value().join( QLatin1Char( '\n' ) ) ) );
+   return true;
+}
+
 bool GameEditController::finishMedia( const Result<>& aResult )
 {
    if ( !aResult ) {

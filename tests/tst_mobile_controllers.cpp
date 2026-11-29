@@ -619,6 +619,20 @@ TEST( GameEditController, RemovesMediaWithoutLosingTypedValues )
    EXPECT_TRUE( edit.values().isEmpty() );
 }
 
+TEST( GameEditController, DeletesTheGameAndSelectsItsNeighbour )
+{
+   MobileFixture fixture;
+   auto& edit = fixture.edit;
+   auto& games = fixture.games;
+   const int before = fixture.library.gamelist()->count();
+   games.select( 0 );
+
+   ASSERT_TRUE( edit.deleteGame( false ) );
+   EXPECT_EQ( fixture.library.gamelist()->count(), before - 1 );
+   EXPECT_EQ( games.currentRow(), 0 ) << "the next game moved up into the removed row";
+   EXPECT_FALSE( edit.values().isEmpty() );
+}
+
 TEST( SettingsController, WritesEveryChangeToQSettingsAndNormalisesThem )
 {
    SettingsController settings;
@@ -627,12 +641,14 @@ TEST( SettingsController, WritesEveryChangeToQSettingsAndNormalisesThem )
 
    settings.setValue( QStringLiteral( "ssUser" ), QStringLiteral( "mike" ) );
    settings.setValue( QStringLiteral( "proxyUse" ), true );
+   settings.setValue( QStringLiteral( "godMode" ), true );
    settings.setValue( QStringLiteral( "proxyPort" ), QStringLiteral( "99999" ) );
    settings.setValue( QStringLiteral( "language" ), 99 );
    settings.setValue( QStringLiteral( "nonsense" ), 1 );
-   EXPECT_EQ( changes, 4 );
+   EXPECT_EQ( changes, 5 );
 
    const QVariantMap values = settings.values();
+   EXPECT_TRUE( values.value( QStringLiteral( "godMode" ) ).toBool() );
    EXPECT_EQ( values.value( QStringLiteral( "ssUser" ) ).toString(), QStringLiteral( "mike" ) );
    EXPECT_TRUE( values.value( QStringLiteral( "proxyUse" ) ).toBool() );
    EXPECT_EQ( values.value( QStringLiteral( "proxyPort" ) ).toString(), QStringLiteral( "65535" ) );
@@ -645,6 +661,7 @@ TEST( SettingsController, WritesEveryChangeToQSettingsAndNormalisesThem )
 
    settings.setValue( QStringLiteral( "ssUser" ), QString() );
    settings.setValue( QStringLiteral( "proxyUse" ), false );
+   settings.setValue( QStringLiteral( "godMode" ), false );
    settings.setValue( QStringLiteral( "proxyPort" ), QString() );
    EXPECT_EQ( settings.values().value( QStringLiteral( "proxyPort" ) ).toString(), QString() );
 }

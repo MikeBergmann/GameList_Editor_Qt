@@ -62,6 +62,9 @@ public:
    // Copy a file in (a picture is re-encoded to PNG). Same failure rules as the removals.
    Q_INVOKABLE bool changeImage( const QString& aPath );
    Q_INVOKABLE bool changeVideo( const QString& aPath );
+   // God Mode: removes the game from the gamelist, and its ROM and media (to the trash where there
+   // is one) when aDeleteFiles. The neighbour becomes the selected game. False (with error()) on failure.
+   Q_INVOKABLE bool deleteGame( bool aDeleteFiles );
    // Codec name ("AV1", "H.264", ...) of the video, empty when unknown.
    Q_INVOKABLE QString videoCodec() const;
    // Hands the video to the system's player; false when nothing took it.
