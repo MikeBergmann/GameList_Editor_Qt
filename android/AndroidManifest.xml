@@ -29,6 +29,8 @@
         android:smallScreens="true" />
     <application
         android:name="org.qtproject.qt.android.bindings.QtApplication"
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:hardwareAccelerated="true"
         android:label="GameList Editor"
         android:icon="@mipmap/ic_launcher"
