@@ -7,6 +7,7 @@
 
 [![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=MikeBergmann_GameList_Editor_Qt&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=MikeBergmann_GameList_Editor_Qt)
 [![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=MikeBergmann_GameList_Editor_Qt&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=MikeBergmann_GameList_Editor_Qt)
+[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=MikeBergmann_GameList_Editor_Qt&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=MikeBergmann_GameList_Editor_Qt)
 
 **Qt6 Port of GameList Editor Delphi**
 
