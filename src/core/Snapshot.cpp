@@ -61,7 +61,10 @@ Result<SystemSnapshot> SystemSnapshot::fromJson( const QByteArray& aJson )
 
    SystemSnapshot snapshot;
    snapshot.folderName = object.value( Cst_KeyFolder ).toString();
-   snapshot.kind = static_cast<SystemKind>( object.value( Cst_KeyKind ).toInt( skOther ) );
+   if ( !isSafeFolderName( snapshot.folderName ) )
+      return Error{ QStringLiteral(
+         "The snapshot names a system folder that is not a plain folder name." ) };
+   snapshot.kind = systemKindFromIndex( object.value( Cst_KeyKind ).toInt( skOther ) );
    snapshot.esde = object.value( Cst_KeyEsde ).toBool();
    snapshot.gamelist = object.value( Cst_KeyGamelist ).toString().toUtf8();
 

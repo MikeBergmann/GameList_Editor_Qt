@@ -122,6 +122,9 @@ QVector<SystemEntry> scanSystems( const QString& aRootPath )
 
 SystemEntry systemAt( const QString& aRootPath, const QString& aFolderName )
 {
+   // One plain segment cannot leave the gamelists folder, nor the ES-DE ROM and media roots.
+   if ( !isSafeFolderName( aFolderName ) )
+      return {};
    const RootLayout layout = rootLayout( aRootPath );
    const QString folder = resolvePath( layout.lists.filePath( aFolderName ) );
    return entryIn( layout, aFolderName, folder + QLatin1Char( '/' ) + Cst_GameListFileName );

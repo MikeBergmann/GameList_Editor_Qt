@@ -185,6 +185,7 @@ extern const char* const Cst_LangNameStr[lnCount];
 // Reverse lookups. Each falls back to the catch-all rather than failing: an
 // unrecognised folder is just a system this build does not know about.
 SystemKind systemKindFromFolder( const QString& aFolderName );
+SystemKind systemKindFromIndex( int aValue );
 CountryName countryFromShortName( const QString& aShortName );
 LangName langFromIndex( int aNumber );
 

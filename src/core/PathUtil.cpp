@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QStringList>
 
@@ -176,7 +177,22 @@ bool isInsideDir( const QString& aDir, const QString& aPath )
 {
    // Another drive yields an absolute path, not "../".
    const QString relative = QDir( aDir ).relativeFilePath( aPath );
-   return !relative.startsWith( QLatin1String( "../" ) ) && !QDir::isAbsolutePath( relative );
+   return relative != QLatin1String( ".." ) && !relative.startsWith( QLatin1String( "../" ) ) &&
+          !QDir::isAbsolutePath( relative );
+}
+
+bool isSafeFolderName( const QString& aName )
+{
+   // Windows drops trailing dots and spaces (".. " opens "..", "..." the base itself) and opens a
+   // device for a reserved name ("NUL", "com1.txt"). ':' covers a drive ("C:x") and an NTFS stream;
+   // on Linux it is a legal but never wanted name.
+   static const QRegularExpression separator( QStringLiteral( "[/\\\\:\\x00]" ) );
+   static const QRegularExpression device( QStringLiteral(
+                                              "^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\\..*)?$" ),
+                                           QRegularExpression::CaseInsensitiveOption );
+   return !aName.isEmpty() && !aName.endsWith( QLatin1Char( '.' ) ) &&
+          !aName.endsWith( QLatin1Char( ' ' ) ) && !aName.contains( separator ) &&
+          !device.match( aName ).hasMatch();
 }
 
 bool sameLocation( const QString& aA, const QString& aB )

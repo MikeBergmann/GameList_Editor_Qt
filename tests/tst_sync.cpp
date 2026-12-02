@@ -186,6 +186,29 @@ TEST( SyncPlan, ASystemWithoutAPartnerIsPlannedForCreation )
    EXPECT_EQ( system.games.first().targetIndex, -1 );
 }
 
+// A name that got past the network parsers still gets no folder: <tmp>/target/../escape is
+// <tmp>/escape.
+TEST( SyncPlan, ASystemWhoseNameIsAPathIsNeverCreated )
+{
+   Roots roots;
+   putSystem( roots.master(), "snes", game( "Sonic.zip", "Sonic" ), { "Sonic.zip" } );
+   ASSERT_TRUE( QDir().mkpath( roots.target() ) );
+   SystemEntry hostile = scanSystems( roots.master() ).first();
+   hostile.folderName = QStringLiteral( "../escape" );
+   hostile.kind = skOther;
+
+   EXPECT_TRUE( systemAt( roots.target(), hostile.folderName ).gamelistPath.isEmpty() );
+
+   const SyncPlan plan = planSync( { hostile }, roots.target() );
+   ASSERT_EQ( plan.systems.size(), 1 );
+   EXPECT_FALSE( plan.systems.first().createTarget );
+   EXPECT_FALSE( plan.systems.first().problems.isEmpty() );
+
+   applySync( plan );
+   EXPECT_FALSE( QFileInfo::exists( roots.at( "escape" ) ) );
+   EXPECT_TRUE( QDir( roots.target() ).isEmpty() );
+}
+
 TEST_F( CleanMap, SystemsPairByFolderNameThenByKindAndNeverTwice )
 {
    Roots roots;

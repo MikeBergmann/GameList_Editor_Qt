@@ -34,6 +34,7 @@ struct SystemEntry
 QVector<SystemEntry> scanSystems( const QString& aRootPath );
 
 // The entry a system would have under aRootPath, whether or not its gamelist exists yet.
+// A name that fails isSafeFolderName gets an empty entry, so no path is ever built from it.
 SystemEntry systemAt( const QString& aRootPath, const QString& aFolderName );
 
 // The absolute folder <path> and media links are relative to.

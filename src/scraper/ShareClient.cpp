@@ -1,5 +1,7 @@
 #include "ShareClient.h"
 
+#include "PathUtil.h"
+
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
@@ -112,9 +114,14 @@ Result<QVector<ShareClient::RemoteSystem>> ShareClient::systems() const
    QVector<RemoteSystem> systems;
    for ( const QJsonValue& value : document.array() ) {
       const QJsonObject object = value.toObject();
+      const QString folder = object.value( QStringLiteral( "folder" ) ).toString();
+      // The server's index is the protocol's key, so a bad entry fails the list rather than
+      // shifting it.
+      if ( !isSafeFolderName( folder ) )
+         return Error{ QStringLiteral(
+            "The host sent a system folder that is not a plain folder name." ) };
       systems.append(
-         { object.value( QStringLiteral( "folder" ) ).toString(),
-           static_cast<SystemKind>( object.value( QStringLiteral( "kind" ) ).toInt( skOther ) ),
+         { folder, systemKindFromIndex( object.value( QStringLiteral( "kind" ) ).toInt( skOther ) ),
            object.value( QStringLiteral( "esde" ) ).toBool() } );
    }
    return systems;
