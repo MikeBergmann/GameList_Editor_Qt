@@ -33,6 +33,35 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
+  sonar:
+    # Static analysis only (no coverage). Needs a build so moc/rcc output exists for the parser.
+    # Fork PRs get no secrets, so skip them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # Sonar needs full history for blame and new-code detection
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ \
+            qt6-base-dev qt6-multimedia-dev libgl1-mesa-dev \
+            zlib1g-dev libgtest-dev
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build
+
+      - name: SonarQube Cloud scan
+        uses: SonarSource/sonarqube-scan-action@v8
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
   sanitize:
     # Debug keeps Qt's bounds asserts on; MinGW has no sanitizers, so this is Linux only.
     runs-on: ubuntu-24.04
