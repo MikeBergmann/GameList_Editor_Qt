@@ -207,14 +207,15 @@ SyncProgress SyncController::relay( bool aCount )
 void SyncController::run( const std::function<void()>& aWork, const std::function<void()>& aDone )
 {
    FCancel = false;
-   FThread = QThread::create( aWork );
-   FThread->setParent( this );
-   connect( FThread, &QThread::finished, this, [this, aDone] {
-      FThread->deleteLater();
+   QThread* thread = QThread::create( aWork );
+   thread->setParent( this );  // owned by this; also freed via deleteLater() once finished
+   connect( thread, &QThread::finished, thread, &QObject::deleteLater );
+   connect( thread, &QThread::finished, this, [this, aDone] {
       FThread = nullptr;
       aDone();
    } );
-   FThread->start();
+   FThread = thread;
+   thread->start();
 }
 
 bool SyncController::startSharing()
