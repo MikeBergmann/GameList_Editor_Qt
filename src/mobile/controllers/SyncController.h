@@ -126,6 +126,7 @@ private:
    QString FNotes, FReport, FError;
 
    QThread* FThread = nullptr;
+   std::function<void()> FDone;
    std::atomic<bool> FCancel{ false };
    bool FBusy = false;
    QString FMessage;

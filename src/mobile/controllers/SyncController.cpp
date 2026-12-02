@@ -210,9 +210,12 @@ void SyncController::run( const std::function<void()>& aWork, const std::functio
    QThread* thread = QThread::create( aWork );
    thread->setParent( this );  // owned by this; also freed via deleteLater() once finished
    connect( thread, &QThread::finished, thread, &QObject::deleteLater );
-   connect( thread, &QThread::finished, this, [this, aDone] {
+   FDone = aDone;
+   connect( thread, &QThread::finished, this, [this] {
       FThread = nullptr;
-      aDone();
+      const std::function<void()> done = std::move( FDone );
+      FDone = nullptr;
+      done();
    } );
    FThread = thread;
    thread->start();
