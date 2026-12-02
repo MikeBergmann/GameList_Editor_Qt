@@ -5,6 +5,9 @@
 [![CI (macOS)](https://github.com/MikeBergmann/GameList_Editor_Qt/actions/workflows/ci-macos.yml/badge.svg)](https://github.com/MikeBergmann/GameList_Editor_Qt/actions/workflows/ci-macos.yml)
 [![CI Android](https://github.com/MikeBergmann/GameList_Editor_Qt/actions/workflows/ci-android.yml/badge.svg)](https://github.com/MikeBergmann/GameList_Editor_Qt/actions/workflows/ci-android.yml)
 
+[![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=MikeBergmann_GameList_Editor_Qt&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=MikeBergmann_GameList_Editor_Qt)
+[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=MikeBergmann_GameList_Editor_Qt&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=MikeBergmann_GameList_Editor_Qt)
+
 **Qt6 Port of GameList Editor Delphi**
 
 <a href="./screenshot.png">
