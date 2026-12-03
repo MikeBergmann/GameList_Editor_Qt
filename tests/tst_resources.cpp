@@ -69,8 +69,8 @@ TEST( Resources, LaunchBoxPlatformNamesLineUpWithTheKinds )
 TEST( Resources, EverySystemLogoResolvesInTheQrc )
 {
    for ( int i = 0; i < skCount; ++i ) {
-      const QString logo = Cst_LogoPicsFolder +
-                           QLatin1String( systemInfo( static_cast<SystemKind>( i ) ).logo );
+      const QString logo =
+         Cst_LogoPicsFolder + QLatin1String( systemInfo( static_cast<SystemKind>( i ) ).logo );
       EXPECT_TRUE( QFile::exists( logo ) ) << logo.toStdString();
    }
 }
@@ -82,7 +82,8 @@ TEST( Resources, FolderNamesAreUniqueAndRoundTrip )
    QSet<QString> seen;
 
    for ( int i = 0; i < skCount; ++i ) {
-      const QString folder = QString::fromLatin1( systemInfo( static_cast<SystemKind>( i ) ).folder );
+      const QString folder =
+         QString::fromLatin1( systemInfo( static_cast<SystemKind>( i ) ).folder );
       SCOPED_TRACE( folder.toStdString() );
 
       EXPECT_FALSE( seen.contains( folder ) );
@@ -139,8 +140,7 @@ TEST( Resources, AccentedCountryNamesAreUtf8 )
               QStringLiteral( "Gro\u00dfbritannien" ) );
    EXPECT_EQ( QString::fromUtf8( Cst_CountryNameFull[cnSe][lnFrench] ),
               QStringLiteral( "Su\u00e8de" ) );
-   EXPECT_EQ( QString::fromUtf8( Cst_CountryNameFull[cnWor][lnGerman] ),
-              QStringLiteral( "Welt" ) );
+   EXPECT_EQ( QString::fromUtf8( Cst_CountryNameFull[cnWor][lnGerman] ), QStringLiteral( "Welt" ) );
 }
 
 // Out-of-range falling back to English is what makes Cst_IniLanguageDefault

@@ -19,11 +19,12 @@ constexpr int Cst_StallTimeoutMs = 30000;
 }  // namespace
 
 ShareClient::ShareClient( QString aHost, quint16 aPort, QString aPairingCode )
-   : FHost( std::move( aHost ) ), FPort( aPort ), FCode( aPairingCode.trimmed().toUpper().toLatin1() )
-{
-}
+   : FHost( std::move( aHost ) ), FPort( aPort ),
+     FCode( aPairingCode.trimmed().toUpper().toLatin1() )
+{}
 
-Result<QByteArray> ShareClient::get( const QString& aPath, const QString& aSinkPath, qint64 aExpectedSize ) const
+Result<QByteArray> ShareClient::get( const QString& aPath, const QString& aSinkPath,
+                                     qint64 aExpectedSize ) const
 {
    QUrl url;
    url.setScheme( QStringLiteral( "http" ) );
@@ -39,7 +40,8 @@ Result<QByteArray> ShareClient::get( const QString& aPath, const QString& aSinkP
 
    QFile sink( aSinkPath );
    if ( !aSinkPath.isEmpty() ) {
-      if ( !QDir().mkpath( QFileInfo( aSinkPath ).path() ) || !sink.open( QIODevice::WriteOnly | QIODevice::Truncate ) )
+      if ( !QDir().mkpath( QFileInfo( aSinkPath ).path() ) ||
+           !sink.open( QIODevice::WriteOnly | QIODevice::Truncate ) )
          return Error{ QStringLiteral( "Cannot write %1." ).arg( aSinkPath ) };
    }
 
@@ -83,9 +85,12 @@ Result<QByteArray> ShareClient::get( const QString& aPath, const QString& aSinkP
    if ( status == 401 )
       return fail( QStringLiteral( "The host refused the pairing code." ) );
    if ( status != 0 && status != 200 )
-      return fail( QStringLiteral( "The host answered %1: %2" ).arg( status ).arg( QString::fromUtf8( body ) ) );
+      return fail( QStringLiteral( "The host answered %1: %2" )
+                      .arg( status )
+                      .arg( QString::fromUtf8( body ) ) );
    if ( error != QNetworkReply::NoError )
-      return fail( QStringLiteral( "Cannot reach %1:%2: %3" ).arg( FHost ).arg( FPort ).arg( errorText ) );
+      return fail(
+         QStringLiteral( "Cannot reach %1:%2: %3" ).arg( FHost ).arg( FPort ).arg( errorText ) );
    if ( !aSinkPath.isEmpty() && aExpectedSize >= 0 && written != aExpectedSize )
       return fail( QStringLiteral( "%1 arrived with %2 bytes, %3 were expected." )
                       .arg( QFileInfo( aSinkPath ).fileName() )
@@ -107,9 +112,10 @@ Result<QVector<ShareClient::RemoteSystem>> ShareClient::systems() const
    QVector<RemoteSystem> systems;
    for ( const QJsonValue& value : document.array() ) {
       const QJsonObject object = value.toObject();
-      systems.append( { object.value( QStringLiteral( "folder" ) ).toString(),
-                        static_cast<SystemKind>( object.value( QStringLiteral( "kind" ) ).toInt( skOther ) ),
-                        object.value( QStringLiteral( "esde" ) ).toBool() } );
+      systems.append(
+         { object.value( QStringLiteral( "folder" ) ).toString(),
+           static_cast<SystemKind>( object.value( QStringLiteral( "kind" ) ).toInt( skOther ) ),
+           object.value( QStringLiteral( "esde" ) ).toBool() } );
    }
    return systems;
 }
@@ -122,10 +128,12 @@ Result<SystemSnapshot> ShareClient::snapshot( int aSystem ) const
    return SystemSnapshot::fromJson( answer.value() );
 }
 
-Result<> ShareClient::download( int aSystem, int aFile, const QString& aDestination, qint64 aExpectedSize ) const
+Result<> ShareClient::download( int aSystem, int aFile, const QString& aDestination,
+                                qint64 aExpectedSize ) const
 {
    const Result<QByteArray> answer =
-      get( QStringLiteral( "/systems/%1/files/%2" ).arg( aSystem ).arg( aFile ), aDestination, aExpectedSize );
+      get( QStringLiteral( "/systems/%1/files/%2" ).arg( aSystem ).arg( aFile ), aDestination,
+           aExpectedSize );
    if ( !answer )
       return answer;
    return {};
@@ -138,12 +146,14 @@ Result<std::shared_ptr<SnapshotSource>> openRemoteSource( const ShareClient& aCl
       return snapshot;
 
    const auto sizes = std::make_shared<SystemSnapshot>( snapshot.value() );
-   return SnapshotSource::open( *sizes, [&aClient, aSystem, sizes]( int aIndex, const QString& aDestination ) {
+   return SnapshotSource::open( *sizes, [&aClient, aSystem, sizes]( int aIndex,
+                                                                    const QString& aDestination ) {
       return aClient.download( aSystem, aIndex, aDestination, sizes->files.at( aIndex ).size );
    } );
 }
 
-RemotePlan planRemote( const ShareClient& aClient, const QString& aTargetRoot, const SyncProgress& aProgress )
+RemotePlan planRemote( const ShareClient& aClient, const QString& aTargetRoot,
+                       const SyncProgress& aProgress )
 {
    RemotePlan result;
    const Result<QVector<ShareClient::RemoteSystem>> systems = aClient.systems();
@@ -173,7 +183,8 @@ RemotePlan planRemote( const ShareClient& aClient, const QString& aTargetRoot, c
    }
 
    for ( const SystemPair& pair : pairSystems( masters, aTargetRoot ) ) {
-      SystemPlan system = planSystem( pair, aProgress, *result.sources.value( pair.source.folderName ) );
+      SystemPlan system =
+         planSystem( pair, aProgress, *result.sources.value( pair.source.folderName ) );
       if ( system.canceled ) {
          result.plan = SyncPlan();
          result.plan.canceled = true;

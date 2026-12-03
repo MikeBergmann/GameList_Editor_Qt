@@ -13,8 +13,8 @@ namespace {
 struct Field
 {
    const char* key;
-   QString GameFields::* text;
-   int GameFields::* flag;
+   QString GameFields::*text;
+   int GameFields::*flag;
 };
 
 const Field Cst_Fields[] = {
@@ -86,13 +86,15 @@ bool GameEditController::hasVideo() const
 QUrl GameEditController::videoSource() const
 {
    const Game* current = game();
-   return current && !current->missingVideo ? QUrl::fromLocalFile( current->physicalVideoPath ) : QUrl();
+   return current && !current->missingVideo ? QUrl::fromLocalFile( current->physicalVideoPath )
+                                            : QUrl();
 }
 
 QString GameEditController::videoCodec() const
 {
    const Game* current = game();
-   return current && !current->missingVideo ? videoCodecName( current->physicalVideoPath ) : QString();
+   return current && !current->missingVideo ? videoCodecName( current->physicalVideoPath )
+                                            : QString();
 }
 
 bool GameEditController::openVideoExternally() const

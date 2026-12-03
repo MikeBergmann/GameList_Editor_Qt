@@ -175,8 +175,8 @@ LaunchBoxDb nesDb()
    return db;
 }
 
-LaunchBoxQuery query( const QString& aRom, const QString& aName = {},
-                      const QString& aRegion = {}, const QSet<QString>& aTypes = {} )
+LaunchBoxQuery query( const QString& aRom, const QString& aName = {}, const QString& aRegion = {},
+                      const QSet<QString>& aTypes = {} )
 {
    LaunchBoxQuery q;
    q.romName = aRom;
@@ -187,8 +187,8 @@ LaunchBoxQuery query( const QString& aRom, const QString& aName = {},
 }
 
 const QSet<QString> kAllTypes = { QStringLiteral( "box-2D" ), QStringLiteral( "box-3D" ),
-                                  QStringLiteral( "ss" ), QStringLiteral( "sstitle" ),
-                                  QStringLiteral( "wheel" ), QStringLiteral( "mixrbv1" ) };
+                                  QStringLiteral( "ss" ),     QStringLiteral( "sstitle" ),
+                                  QStringLiteral( "wheel" ),  QStringLiteral( "mixrbv1" ) };
 
 }  // namespace
 
@@ -248,7 +248,8 @@ TEST( LaunchBoxDb, FindsByAlternateNameAndUsesItForTheRegion )
 {
    const LaunchBoxDb db = nesDb();
 
-   const auto alt = db.find( query( QStringLiteral( "x" ), QStringLiteral( "Mario Bros Special" ) ) );
+   const auto alt =
+      db.find( query( QStringLiteral( "x" ), QStringLiteral( "Mario Bros Special" ) ) );
    ASSERT_TRUE( alt );
    EXPECT_EQ( alt.value().info.name, QStringLiteral( "Super Mario Bros." ) )
       << "no region asked for, so the game's own name stays";
@@ -267,7 +268,8 @@ TEST( LaunchBoxDb, FindsByAlternateNameAndUsesItForTheRegion )
 TEST( LaunchBoxDb, NotFoundIsAnError )
 {
    const LaunchBoxDb db = nesDb();
-   const auto missing = db.find( query( QStringLiteral( "No Such Game" ), QStringLiteral( "Nope" ) ) );
+   const auto missing =
+      db.find( query( QStringLiteral( "No Such Game" ), QStringLiteral( "Nope" ) ) );
    ASSERT_FALSE( missing );
    EXPECT_EQ( missing.error(), QString( Cst_GameNotFound ) );
 }
@@ -358,17 +360,21 @@ TEST( LaunchBoxDb, PicksImagesByTypeAndRegion )
    const LaunchBoxDb db = nesDb();
    const QString base = QStringLiteral( "https://images.launchbox-app.com/" );
 
-   const auto japan = db.find( query( QStringLiteral( "The Legend of Zelda (Japan)" ), {}, {}, kAllTypes ) );
+   const auto japan =
+      db.find( query( QStringLiteral( "The Legend of Zelda (Japan)" ), {}, {}, kAllTypes ) );
    ASSERT_TRUE( japan );
    const QVector<MediaInfo>& pics = japan.value().info.pictures;
    ASSERT_EQ( pics.size(), 4 ) << "box, screenshot, 3D and logo; no title image, no mix";
    EXPECT_EQ( pics[0].fileLink, base + QStringLiteral( "boxj.png" ) );
-   EXPECT_EQ( pics[1].fileLink, base + QStringLiteral( "shot.jpg" ) ) << "no region on it: first of type";
-   EXPECT_EQ( pics[2].fileLink, base + QStringLiteral( "box3dj.jpg" ) ) << "follows the box's region";
+   EXPECT_EQ( pics[1].fileLink, base + QStringLiteral( "shot.jpg" ) )
+      << "no region on it: first of type";
+   EXPECT_EQ( pics[2].fileLink, base + QStringLiteral( "box3dj.jpg" ) )
+      << "follows the box's region";
    EXPECT_EQ( pics[3].fileLink, base + QStringLiteral( "logo.png" ) );
 
-   const auto usa = db.find( query( QStringLiteral( "The Legend of Zelda" ), {}, QStringLiteral( "USA" ),
-                                    { QStringLiteral( "box-2D" ), QStringLiteral( "box-3D" ) } ) );
+   const auto usa =
+      db.find( query( QStringLiteral( "The Legend of Zelda" ), {}, QStringLiteral( "USA" ),
+                      { QStringLiteral( "box-2D" ), QStringLiteral( "box-3D" ) } ) );
    ASSERT_TRUE( usa );
    ASSERT_EQ( usa.value().info.pictures.size(), 2 );
    EXPECT_EQ( usa.value().info.pictures[0].fileLink, base + QStringLiteral( "boxna.PNG" ) );
@@ -408,7 +414,8 @@ TEST( LaunchBoxDb, ArcadeUsesFilesAndMame )
    ASSERT_TRUE( db.loadFiles( files, Arcade ) );
    const auto viaFiles = db.find( hyper );
    ASSERT_TRUE( viaFiles );
-   EXPECT_EQ( viaFiles.value().info.name, QStringLiteral( "Hyper Street Fighter II: The Anniversary Edition" ) );
+   EXPECT_EQ( viaFiles.value().info.name,
+              QStringLiteral( "Hyper Street Fighter II: The Anniversary Edition" ) );
 
    const LaunchBoxQuery sf2 = query( QStringLiteral( "sf2" ) );
    EXPECT_FALSE( db.find( sf2 ) );
@@ -437,7 +444,8 @@ TEST( LaunchBoxDb, LoadDumpReadsTheArcadeTablesOnlyForArcade )
    EXPECT_TRUE( arcade.find( query( QStringLiteral( "sf2" ) ) ) );
 
    LaunchBoxDb nes;
-   const Result<> plain = nes.loadDump( path( "Metadata.xml" ), path( "absent.xml" ), path( "absent.xml" ), Nes );
+   const Result<> plain =
+      nes.loadDump( path( "Metadata.xml" ), path( "absent.xml" ), path( "absent.xml" ), Nes );
    ASSERT_TRUE( plain ) << "Files.xml and Mame.xml are not opened outside Arcade";
    EXPECT_EQ( nes.gameCount(), 5 );
 }
@@ -449,7 +457,8 @@ TEST( LaunchBoxDb, LoadDumpNamesTheFileItCannotOpen )
    const QString absent = dir.filePath( QStringLiteral( "Files.xml" ) );
 
    LaunchBoxDb db;
-   const Result<> missing = db.loadDump( dir.filePath( QStringLiteral( "Metadata.xml" ) ), absent, absent, Arcade );
+   const Result<> missing =
+      db.loadDump( dir.filePath( QStringLiteral( "Metadata.xml" ) ), absent, absent, Arcade );
    ASSERT_FALSE( missing );
    EXPECT_TRUE( missing.error().contains( absent ) );
    EXPECT_FALSE( db.loadDump( absent, absent, absent, Nes ) );

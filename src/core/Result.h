@@ -59,8 +59,7 @@ public:
 
    template <typename U>
    Result( const Result<U>& aOther ) : FError( aOther.error() ), FFailed( !aOther )
-   {
-   }
+   {}
 
    explicit operator bool() const { return !FFailed; }
 

@@ -38,7 +38,8 @@ Result<qint64> shrinkImageFile( const QString& aPath, qint64 aMaxBytes )
    // Size follows the pixel count, so aim at the area ratio and correct from what
    // the encoder really produced. Always scaled from the original: scaling the
    // scaled copy over and over would blur it. 0.95 aims a little under the limit.
-   double factor = std::sqrt( static_cast<double>( aMaxBytes ) / static_cast<double>( original ) ) * 0.95;
+   double factor =
+      std::sqrt( static_cast<double>( aMaxBytes ) / static_cast<double>( original ) ) * 0.95;
    QByteArray encoded;
    for ( int pass = 0; pass < 8; ++pass ) {
       const QSize size( qMax( 1, qRound( picture.width() * factor ) ),
@@ -55,7 +56,9 @@ Result<qint64> shrinkImageFile( const QString& aPath, qint64 aMaxBytes )
       if ( encoded.size() <= aMaxBytes )
          break;
 
-      factor *= std::sqrt( static_cast<double>( aMaxBytes ) / static_cast<double>( encoded.size() ) ) * 0.95;
+      factor *=
+         std::sqrt( static_cast<double>( aMaxBytes ) / static_cast<double>( encoded.size() ) ) *
+         0.95;
       encoded.clear();
    }
 

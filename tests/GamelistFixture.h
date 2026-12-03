@@ -28,13 +28,14 @@ inline bool filesystemIsCaseInsensitive()
 {
    QTemporaryDir dir;
    QFile file( dir.filePath( QStringLiteral( "a" ) ) );
-   return file.open( QIODevice::WriteOnly ) && QFileInfo::exists( dir.filePath( QStringLiteral( "A" ) ) );
+   return file.open( QIODevice::WriteOnly ) &&
+          QFileInfo::exists( dir.filePath( QStringLiteral( "A" ) ) );
 }
 
-#define SKIP_ON_CASE_INSENSITIVE_FS()                         \
-   do {                                                       \
-      if ( filesystemIsCaseInsensitive() )                    \
-         GTEST_SKIP() << "filesystem folds case";             \
+#define SKIP_ON_CASE_INSENSITIVE_FS()                                                              \
+   do {                                                                                            \
+      if ( filesystemIsCaseInsensitive() )                                                         \
+         GTEST_SKIP() << "filesystem folds case";                                                  \
    } while ( false )
 
 // Four games, in the shape EmulationStation writes: paths relative to the system

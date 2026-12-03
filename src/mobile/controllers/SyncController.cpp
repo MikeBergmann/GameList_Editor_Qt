@@ -2,8 +2,8 @@
 
 #include "LibraryController.h"
 #include "Resources.h"
-#include "ShareServer.h"
 #include "ShareDiscovery.h"
+#include "ShareServer.h"
 #include "SyncText.h"
 
 #include <QHostAddress>
@@ -41,7 +41,9 @@ QString notesOf( const SyncPlan& aPlan )
       for ( const QString& problem : system.problems )
          lines << QStringLiteral( "%1: %2" ).arg( name, problem );
       if ( !system.targetOnly.isEmpty() )
-         lines << QStringLiteral( "%1: %2 game(s) only here are kept." ).arg( name ).arg( system.targetOnly.size() );
+         lines << QStringLiteral( "%1: %2 game(s) only here are kept." )
+                     .arg( name )
+                     .arg( system.targetOnly.size() );
    }
    return lines.join( QLatin1Char( '\n' ) );
 }
@@ -82,9 +84,11 @@ QVector<FoundShare> SyncController::otherShares() const
    if ( !FServer )
       return shares;
    const QList<QHostAddress> own = QNetworkInterface::allAddresses();
-   shares.erase( std::remove_if( shares.begin(), shares.end(), [&]( const FoundShare& aShare ) {
-                    return aShare.port == FPort && own.contains( QHostAddress( aShare.host ) );
-                 } ),
+   shares.erase( std::remove_if( shares.begin(), shares.end(),
+                                 [&]( const FoundShare& aShare ) {
+                                    return aShare.port == FPort &&
+                                           own.contains( QHostAddress( aShare.host ) );
+                                 } ),
                  shares.end() );
    return shares;
 }
@@ -93,9 +97,12 @@ QVariantList SyncController::found() const
 {
    QVariantList list;
    for ( const FoundShare& share : otherShares() ) {
-      list << QVariantMap{ { QStringLiteral( "text" ), QStringLiteral( "%1 (%2:%3)" ).arg( share.name, share.host ).arg( share.port ) },
-                           { QStringLiteral( "host" ), share.host },
-                           { QStringLiteral( "port" ), share.port } };
+      list << QVariantMap{
+         { QStringLiteral( "text" ),
+           QStringLiteral( "%1 (%2:%3)" ).arg( share.name, share.host ).arg( share.port ) },
+         { QStringLiteral( "host" ), share.host },
+         { QStringLiteral( "port" ), share.port }
+      };
    }
    return list;
 }
@@ -194,12 +201,15 @@ SyncProgress SyncController::relay( bool aCount )
    const auto steps = std::make_shared<std::atomic<int>>( 0 );
    return [this, steps, aCount]( const QString& aMessage ) {
       const int done = aCount ? ++*steps : 0;
-      QMetaObject::invokeMethod( this, [this, aMessage, done] {
-         FMessage = aMessage;
-         if ( done > 0 )
-            FProgress = qMin( done, FTotal );
-         emit busyChanged();
-      }, Qt::QueuedConnection );
+      QMetaObject::invokeMethod(
+         this,
+         [this, aMessage, done] {
+            FMessage = aMessage;
+            if ( done > 0 )
+               FProgress = qMin( done, FTotal );
+            emit busyChanged();
+         },
+         Qt::QueuedConnection );
       return !FCancel.load();
    };
 }
@@ -241,7 +251,8 @@ bool SyncController::startSharing()
 
    FServer = server;
    FPort = port.value();
-   auto* announcer = new ShareAnnouncer( shareDisplayName(), port.value(), Cst_DiscoveryPort, {}, server );
+   auto* announcer =
+      new ShareAnnouncer( shareDisplayName(), port.value(), Cst_DiscoveryPort, {}, server );
    announcer->start();
    FShareNote.clear();
    QStringList addresses;
@@ -249,10 +260,12 @@ bool SyncController::startSharing()
       if ( address.protocol() == QAbstractSocket::IPv4Protocol && !address.isLoopback() )
          addresses << address.toString();
    }
-   FAddress = addresses.isEmpty() ? QStringLiteral( "(no network found)" ) : addresses.join( QStringLiteral( ", " ) );
+   FAddress = addresses.isEmpty() ? QStringLiteral( "(no network found)" )
+                                  : addresses.join( QStringLiteral( ", " ) );
    connect( server, &ShareServer::locked, this, [this, announcer] {
       announcer->stop();
-      FShareNote = QStringLiteral( "Too many wrong codes: sharing has stopped. Share again for a new code." );
+      FShareNote =
+         QStringLiteral( "Too many wrong codes: sharing has stopped. Share again for a new code." );
       emit sharingChanged();
    } );
 
@@ -355,27 +368,30 @@ void SyncController::apply( const QVariantList& aRows )
    const auto report = std::make_shared<SyncReport>();
    const auto sources = FRemote.sources;
    const SyncProgress progress = relay( true );
-   run( [chosen, report, sources, progress] {
-           for ( const SystemPlan& system : chosen->systems ) {
-              report->systems.append( applySystem( system, progress, sources.value( system.pair.source.folderName ).get() ) );
-              if ( report->systems.last().canceled ) {
-                 report->canceled = true;
-                 break;
-              }
-           }
-        },
-        [this, report] {
-           FProgress = FTotal;
-           setBusy( false );
-           FLibrary->openRoot( FTargetRoot );
-           bool ok = !report->canceled;
-           for ( const SystemReport& system : std::as_const( report->systems ) )
-              ok = ok && system.ok();
-           FReport = reportText( *report );
-           FError.clear();
-           FItems.clear();
-           emit itemsChanged();
-           emit reportChanged();
-           emit finished( ok );
-        } );
+   run(
+      [chosen, report, sources, progress] {
+         for ( const SystemPlan& system : chosen->systems ) {
+            report->systems.append(
+               applySystem( system, progress,
+                            sources.value( system.pair.source.folderName ).get() ) );
+            if ( report->systems.last().canceled ) {
+               report->canceled = true;
+               break;
+            }
+         }
+      },
+      [this, report] {
+         FProgress = FTotal;
+         setBusy( false );
+         FLibrary->openRoot( FTargetRoot );
+         bool ok = !report->canceled;
+         for ( const SystemReport& system : std::as_const( report->systems ) )
+            ok = ok && system.ok();
+         FReport = reportText( *report );
+         FError.clear();
+         FItems.clear();
+         emit itemsChanged();
+         emit reportChanged();
+         emit finished( ok );
+      } );
 }

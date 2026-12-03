@@ -23,7 +23,8 @@ constexpr qint64 Cst_HighWater = 256 * 1024;
 QString makeCode()
 {
    // Digits only, so a gamepad can type it; Cst_MaxWrongCodes keeps 10^6 guesses out of reach.
-   return QStringLiteral( "%1" ).arg( QRandomGenerator::system()->bounded( 1000000 ), 6, 10, QLatin1Char( '0' ) );
+   return QStringLiteral( "%1" ).arg( QRandomGenerator::system()->bounded( 1000000 ), 6, 10,
+                                      QLatin1Char( '0' ) );
 }
 
 bool sameBytes( const QByteArray& aA, const QByteArray& aB )
@@ -102,7 +103,8 @@ void ShareServer::stop()
 {
    ++FGeneration;
    FServer.close();
-   const QList<QTcpSocket*> sockets = FServer.findChildren<QTcpSocket*>( Qt::FindDirectChildrenOnly );
+   const QList<QTcpSocket*> sockets =
+      FServer.findChildren<QTcpSocket*>( Qt::FindDirectChildrenOnly );
    for ( QTcpSocket* socket : sockets )
       socket->abort();
    FPending.clear();
@@ -114,7 +116,8 @@ void ShareServer::accept()
    while ( QTcpSocket* socket = FServer.nextPendingConnection() ) {
       FPending.insert( socket, {} );
       connect( socket, &QTcpSocket::readyRead, this, [this, socket] { readRequest( socket ); } );
-      connect( socket, &QTcpSocket::disconnected, this, [this, socket] { FPending.remove( socket ); } );
+      connect( socket, &QTcpSocket::disconnected, this,
+               [this, socket] { FPending.remove( socket ); } );
       connect( socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater );
       QTimer::singleShot( Cst_HeadTimeoutMs, socket, [this, socket] {
          if ( FPending.contains( socket ) )
@@ -158,7 +161,8 @@ void ShareServer::handle( QTcpSocket* aSocket, const QByteArray& aHead )
       return reply( aSocket, 401, "A pairing code is needed." );
 
    const QByteArray prefix = "Bearer ";
-   const QByteArray given = authorization.startsWith( prefix ) ? authorization.mid( prefix.size() ) : QByteArray();
+   const QByteArray given =
+      authorization.startsWith( prefix ) ? authorization.mid( prefix.size() ) : QByteArray();
    if ( !sameBytes( given, FCode.toLatin1() ) ) {
       reply( aSocket, 401, "Wrong pairing code." );
       if ( ++FWrongCodes >= Cst_MaxWrongCodes ) {
@@ -177,10 +181,12 @@ void ShareServer::handle( QTcpSocket* aSocket, const QByteArray& aHead )
                                    { QStringLiteral( "kind" ), static_cast<int>( system.kind ) },
                                    { QStringLiteral( "esde" ), !system.mediaDir.isEmpty() } } );
       }
-      return reply( aSocket, 200, QJsonDocument( list ).toJson( QJsonDocument::Compact ), "application/json" );
+      return reply( aSocket, 200, QJsonDocument( list ).toJson( QJsonDocument::Compact ),
+                    "application/json" );
    }
 
-   const int system = parts.size() >= 4 && parts.at( 1 ) == "systems" ? toIndex( parts.at( 2 ) ) : -1;
+   const int system =
+      parts.size() >= 4 && parts.at( 1 ) == "systems" ? toIndex( parts.at( 2 ) ) : -1;
    if ( system < 0 || system >= FSystems.size() )
       return reply( aSocket, 404, "Not found." );
 
@@ -223,7 +229,8 @@ void ShareServer::whenReady( int aSystem, const std::function<void()>& aDone )
       if ( *result )
          done.snapshot = result->value();
       else
-         done.error = result->error().isEmpty() ? QStringLiteral( "Cannot read the system." ) : result->error();
+         done.error = result->error().isEmpty() ? QStringLiteral( "Cannot read the system." )
+                                                : result->error();
       const QVector<std::function<void()>> waiting = std::move( done.waiting );
       done.waiting.clear();
       for ( const std::function<void()>& callback : waiting )
@@ -262,11 +269,13 @@ void ShareServer::serveFile( QTcpSocket* aSocket, int aSystem, int aFile )
 
       // Another size means the file changed since the snapshot; the client must take a new one.
       auto* file = new QFile( path, socket );
-      if ( file->size() != slot.snapshot->files.at( aFile ).size || !file->open( QIODevice::ReadOnly ) )
+      if ( file->size() != slot.snapshot->files.at( aFile ).size ||
+           !file->open( QIODevice::ReadOnly ) )
          return reply( socket, 409, "The file changed since the snapshot." );
 
-      socket->write( "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: " +
-                     QByteArray::number( file->size() ) + "\r\nConnection: close\r\n\r\n" );
+      socket->write(
+         "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: " +
+         QByteArray::number( file->size() ) + "\r\nConnection: close\r\n\r\n" );
       const auto pump = [socket, file] {
          while ( socket->bytesToWrite() < Cst_HighWater && !file->atEnd() ) {
             const QByteArray chunk = file->read( Cst_Chunk );
@@ -282,10 +291,11 @@ void ShareServer::serveFile( QTcpSocket* aSocket, int aSystem, int aFile )
    } );
 }
 
-void ShareServer::reply( QTcpSocket* aSocket, int aStatus, const QByteArray& aBody, const QByteArray& aType )
+void ShareServer::reply( QTcpSocket* aSocket, int aStatus, const QByteArray& aBody,
+                         const QByteArray& aType )
 {
    aSocket->write( "HTTP/1.1 " + QByteArray::number( aStatus ) + ' ' + statusText( aStatus ) +
-                   "\r\nContent-Type: " + aType + "\r\nContent-Length: " + QByteArray::number( aBody.size() ) +
-                   "\r\nConnection: close\r\n\r\n" + aBody );
+                   "\r\nContent-Type: " + aType + "\r\nContent-Length: " +
+                   QByteArray::number( aBody.size() ) + "\r\nConnection: close\r\n\r\n" + aBody );
    aSocket->disconnectFromHost();
 }

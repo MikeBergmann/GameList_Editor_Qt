@@ -62,9 +62,9 @@ QByteArray makeZip( const QVector<Item>& aItems, quint32 aCrcXor = 0 )
    for ( const Item& item : aItems ) {
       const QByteArray name = item.name.toUtf8();
       const QByteArray packed = item.stored ? item.data : rawDeflate( item.data );
-      const quint32 crc = static_cast<quint32>(
-         crc32( 0, reinterpret_cast<const Bytef*>( item.data.constData() ),
-                static_cast<uInt>( item.data.size() ) ) );
+      const quint32 crc =
+         static_cast<quint32>( crc32( 0, reinterpret_cast<const Bytef*>( item.data.constData() ),
+                                      static_cast<uInt>( item.data.size() ) ) );
       const quint16 flags = item.stored ? 0 : 8;
       const quint16 method = item.stored ? 0 : 8;
       const auto offset = static_cast<quint32>( body.size() );
@@ -162,8 +162,8 @@ TEST( UnzipEntries, ExtractsDeflatedAndStoredEntriesAndLeavesTheRest )
                               { "skipped.xml", "x", false } };
    writeFile( dir.filePath( "a.zip" ), makeZip( items ) );
 
-   const Result<> result = unzipEntries(
-      dir.filePath( "a.zip" ), { "big.xml", "noise.bin", "plain.txt" }, dir.path() );
+   const Result<> result =
+      unzipEntries( dir.filePath( "a.zip" ), { "big.xml", "noise.bin", "plain.txt" }, dir.path() );
 
    ASSERT_TRUE( result ) << result.error().toStdString();
    EXPECT_EQ( readAll( dir.filePath( "big.xml" ) ), items[0].data );
@@ -178,7 +178,8 @@ TEST( UnzipEntries, ABadCrcFailsAndWritesNothing )
    writeFile( dir.filePath( "a.zip" ),
               makeZip( { { "ok.xml", "fine", false }, { "bad.xml", "oops", false } }, 1 ) );
 
-   const Result<> result = unzipEntries( dir.filePath( "a.zip" ), { "ok.xml", "bad.xml" }, dir.path() );
+   const Result<> result =
+      unzipEntries( dir.filePath( "a.zip" ), { "ok.xml", "bad.xml" }, dir.path() );
 
    EXPECT_FALSE( result );
    EXPECT_FALSE( QFile::exists( dir.filePath( "ok.xml" ) ) ) << "an all-or-nothing extract";
@@ -219,7 +220,11 @@ public:
       } );
    }
 
-   QUrl url() const { return QUrl( QStringLiteral( "http://127.0.0.1:%1/Metadata.zip" ).arg( FServer.serverPort() ) ); }
+   QUrl url() const
+   {
+      return QUrl(
+         QStringLiteral( "http://127.0.0.1:%1/Metadata.zip" ).arg( FServer.serverPort() ) );
+   }
    int requests = 0;
    QVector<bool> sentValidator;
 

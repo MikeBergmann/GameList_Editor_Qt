@@ -1,7 +1,7 @@
 #include "ScrapePanel.h"
 
-#include "Gamelist.h"
 #include "F_PickGame.h"
+#include "Gamelist.h"
 #include "Resources.h"
 
 #include <QCheckBox>
@@ -11,8 +11,8 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
-#include <QGuiApplication>
 #include <QGridLayout>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
@@ -175,8 +175,7 @@ void ScrapePanel::buildLayout()
       applySource();
    } );
 
-   Btn_RefreshLaunchBox =
-      new QPushButton( QStringLiteral( "Refresh LaunchBox DB" ), this );
+   Btn_RefreshLaunchBox = new QPushButton( QStringLiteral( "Refresh LaunchBox DB" ), this );
    Btn_RefreshLaunchBox->setObjectName( QStringLiteral( "Btn_RefreshLaunchBox" ) );
    Btn_RefreshLaunchBox->setVisible( false );
    connect( Btn_RefreshLaunchBox, &QPushButton::clicked, this, &ScrapePanel::refreshLaunchBox );
@@ -311,7 +310,8 @@ bool ScrapePanel::launchBoxSelected() const
    return Cbo_Source->currentIndex() == Cst_SourceLaunchBox;
 }
 
-// LaunchBox has no video, CRC lookup or Mix/Arcade box art. The old results are from the other source.
+// LaunchBox has no video, CRC lookup or Mix/Arcade box art. The old results are from the other
+// source.
 void ScrapePanel::applySource()
 {
    const bool launchBox = launchBoxSelected();
@@ -339,8 +339,9 @@ void ScrapePanel::activate()
       const int port = settings.value( Cst_IniProxyPort, 0 ).toInt();
       const QString user = settings.value( Cst_IniProxyUser ).toString();
       const QString password = settings.value( Cst_IniProxyPwd ).toString();
-      QNetworkProxy::setApplicationProxy( QNetworkProxy(
-         QNetworkProxy::HttpProxy, server, static_cast<quint16>( port ), user, password ) );
+      QNetworkProxy::setApplicationProxy( QNetworkProxy( QNetworkProxy::HttpProxy, server,
+                                                         static_cast<quint16>( port ), user,
+                                                         password ) );
    } else {
       QNetworkProxy::setApplicationProxy( QNetworkProxy::NoProxy );
    }
@@ -348,12 +349,10 @@ void ScrapePanel::activate()
    FSSLogin = settings.value( Cst_IniSSUser ).toString();
    FSSPassword = settings.value( Cst_IniSSPwd ).toString();
 
-   FLanguage = langFromIndex(
-      settings.value( Cst_IniLanguage, Cst_IniLanguageDefault ).toInt() );
+   FLanguage = langFromIndex( settings.value( Cst_IniLanguage, Cst_IniLanguageDefault ).toInt() );
 
    Cbo_Source->setCurrentIndex(
-      settings.value( Cst_IniScrapeSource, Cst_SourceScreenScraper ).toInt() ==
-            Cst_SourceLaunchBox
+      settings.value( Cst_IniScrapeSource, Cst_SourceScreenScraper ).toInt() == Cst_SourceLaunchBox
          ? Cst_SourceLaunchBox
          : Cst_SourceScreenScraper );
 
@@ -522,8 +521,7 @@ void ScrapePanel::refreshLaunchBox()
 
 void ScrapePanel::requestLaunchBox()
 {
-   const QString platform =
-      QLatin1String( systemInfo( FGamelist->system().kind ).lbName );
+   const QString platform = QLatin1String( systemInfo( FGamelist->system().kind ).lbName );
    if ( platform.isEmpty() ) {
       handleGameInfoFailed( QStringLiteral( "LaunchBox has no platform for this system." ), {} );
       return;
@@ -550,8 +548,8 @@ void ScrapePanel::buildLaunchBoxIndex( const QString& aPlatform )
    const auto db = std::make_shared<LaunchBoxDb>();
    const auto result = std::make_shared<Result<>>();
 
-   FIndexThread = QThread::create(
-      [=] { *result = db->loadDump( metadata, files, mame, aPlatform ); } );
+   FIndexThread =
+      QThread::create( [=] { *result = db->loadDump( metadata, files, mame, aPlatform ); } );
    FIndexThread->setParent( this );
    connect( FIndexThread, &QThread::finished, this, [this, db, result, aPlatform] {
       FIndexThread->deleteLater();
@@ -680,8 +678,8 @@ void ScrapePanel::handleSearchReady( const QVector<ScrapeCandidate>& aCandidates
       setBusy( false );
       return;
    }
-   const Result<ScrapedInfo> info = parseScrapeResponse(
-      FCandidates.at( row ).xml, mediaTypes(), Chk_Video->isChecked(), FLanguage );
+   const Result<ScrapedInfo> info = parseScrapeResponse( FCandidates.at( row ).xml, mediaTypes(),
+                                                         Chk_Video->isChecked(), FLanguage );
    if ( info )
       handleGameInfo( info.value() );
    else
@@ -726,8 +724,8 @@ void ScrapePanel::handleGameInfoFailed( const QString& aMessage, const QString& 
 {
    setBusy( false );
 
-   QMessageBox box( QMessageBox::Warning, QStringLiteral( "GameList Editor Qt" ), aMessage, QMessageBox::Ok,
-                    this );
+   QMessageBox box( QMessageBox::Warning, QStringLiteral( "GameList Editor Qt" ), aMessage,
+                    QMessageBox::Ok, this );
    if ( aDetails.isEmpty() ) {
       box.exec();
       return;
@@ -743,19 +741,20 @@ void ScrapePanel::handleGameInfoFailed( const QString& aMessage, const QString& 
       if ( box.clickedButton() != exportButton )
          break;
 
-      const QString path = QFileDialog::getSaveFileName(
-         this, QStringLiteral( "Export server reply" ),
-         QDir::home().filePath( QStringLiteral( "scrape-reply.txt" ) ),
-         QStringLiteral( "Text files (*.txt);;All files (*)" ) );
+      const QString path =
+         QFileDialog::getSaveFileName( this, QStringLiteral( "Export server reply" ),
+                                       QDir::home().filePath(
+                                          QStringLiteral( "scrape-reply.txt" ) ),
+                                       QStringLiteral( "Text files (*.txt);;All files (*)" ) );
       if ( path.isEmpty() )
          continue;
 
       QFile file( path );
       if ( !file.open( QIODevice::WriteOnly | QIODevice::Truncate ) ||
            file.write( aDetails.toUtf8() ) < 0 )
-         QMessageBox::warning( this, QStringLiteral( "GameList Editor Qt" ),
-                               QStringLiteral( "Could not write %1:\n%2" )
-                                  .arg( path, file.errorString() ) );
+         QMessageBox::warning(
+            this, QStringLiteral( "GameList Editor Qt" ),
+            QStringLiteral( "Could not write %1:\n%2" ).arg( path, file.errorString() ) );
    }
 }
 
@@ -829,9 +828,8 @@ void ScrapePanel::finishSave( const QString& aVideoPath )
 {
    const int index = FIndex;
    const bool picture = Chk_ScrapePicture->isChecked() && !FSelectedPicture.isNull();
-   const Result<> result =
-      applyScrape( *FGamelist, index, fields(), Chk_ScrapeInfos->isChecked(),
-                   picture ? FSelectedPicture : QImage(), aVideoPath );
+   const Result<> result = applyScrape( *FGamelist, index, fields(), Chk_ScrapeInfos->isChecked(),
+                                        picture ? FSelectedPicture : QImage(), aVideoPath );
 
    // Also when an earlier step failed and the video was never used.
    if ( !aVideoPath.isEmpty() )

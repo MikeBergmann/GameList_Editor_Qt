@@ -188,8 +188,8 @@ TEST( FilterCategories, OnlyTheSameAsCategoriesDependOnTheSelection )
 {
    for ( int value = 0; value < static_cast<int>( FilterCategory::Count ); ++value ) {
       const FilterCategory category = static_cast<FilterCategory>( value );
-      const bool sameAs = category >= FilterCategory::SameRegion &&
-                          category <= FilterCategory::SameRom;
+      const bool sameAs =
+         category >= FilterCategory::SameRegion && category <= FilterCategory::SameRom;
       EXPECT_EQ( filterDependsOnSelection( category ), sameAs ) << value;
    }
 
@@ -293,8 +293,8 @@ TEST( Gamelist, ConvertsReleaseDatesBothWays )
    EXPECT_TRUE( displayDateToGamelist( QString() ).isEmpty() );
 
    // Right shape, impossible date: none of these may reach the XML.
-   for ( const char* bad : { "13/13/2020", "99/99/1999", "31/02/1991", "00/06/1991", "13/1991",
-                             "1x/xx/xxxx" } ) {
+   for ( const char* bad :
+         { "13/13/2020", "99/99/1999", "31/02/1991", "00/06/1991", "13/1991", "1x/xx/xxxx" } ) {
       EXPECT_TRUE( displayDateToGamelist( QLatin1String( bad ) ).isEmpty() ) << bad;
    }
 
@@ -558,10 +558,12 @@ TEST( Gamelist, SharedFileGuardsSeeThroughASymlinkedFolder )
    EXPECT_EQ( duplicateIndexes( list ), QVector<int>( { 1 } ) );
 
    ASSERT_TRUE( list.removeImage( 0 ) );
-   EXPECT_TRUE( QFileInfo::exists( fixture.path( "snes/real/Sonic.png" ) ) ) << "game 1 still links to it";
+   EXPECT_TRUE( QFileInfo::exists( fixture.path( "snes/real/Sonic.png" ) ) )
+      << "game 1 still links to it";
 
    ASSERT_TRUE( list.removeGame( 0 ) );
-   EXPECT_TRUE( QFileInfo::exists( fixture.path( "snes/real/Sonic.zip" ) ) ) << "game 0 was the twin";
+   EXPECT_TRUE( QFileInfo::exists( fixture.path( "snes/real/Sonic.zip" ) ) )
+      << "game 0 was the twin";
 
    ASSERT_TRUE( list.removeImage( 0 ) );
    EXPECT_FALSE( QFileInfo::exists( fixture.path( "snes/real/Sonic.png" ) ) );
@@ -633,8 +635,10 @@ TEST( Gamelist, RemoveGameCanKeepTheFiles )
 TEST( Gamelist, RemoveGameDeletesTheTracksOfACueSheetButNotUnlistedFiles )
 {
    Fixture fixture;
-   writeFile( fixture.path( "pcenginecd/gamelist.xml" ), "<gameList><game><path>./Disc.cue</path></game></gameList>" );
-   writeFile( fixture.path( "pcenginecd/Disc.cue" ), "FILE \"Disc (Track 1).bin\" BINARY\nFILE Track2.bin BINARY\n" );
+   writeFile( fixture.path( "pcenginecd/gamelist.xml" ),
+              "<gameList><game><path>./Disc.cue</path></game></gameList>" );
+   writeFile( fixture.path( "pcenginecd/Disc.cue" ),
+              "FILE \"Disc (Track 1).bin\" BINARY\nFILE Track2.bin BINARY\n" );
    writeFile( fixture.path( "pcenginecd/Disc (Track 1).bin" ), "one" );
    writeFile( fixture.path( "pcenginecd/Track2.bin" ), "two" );
    writeFile( fixture.path( "pcenginecd/Unlisted.bin" ), "not part of it" );
@@ -654,7 +658,8 @@ TEST( Gamelist, RemoveGameDeletesTheTracksOfACueSheetButNotUnlistedFiles )
 TEST( Gamelist, RemoveGameKeepsTheTracksWhenTheFilesStay )
 {
    Fixture fixture;
-   writeFile( fixture.path( "pcenginecd/gamelist.xml" ), "<gameList><game><path>./Disc.cue</path></game></gameList>" );
+   writeFile( fixture.path( "pcenginecd/gamelist.xml" ),
+              "<gameList><game><path>./Disc.cue</path></game></gameList>" );
    writeFile( fixture.path( "pcenginecd/Disc.cue" ), "FILE Track.bin BINARY\n" );
    writeFile( fixture.path( "pcenginecd/Track.bin" ), "one" );
 
@@ -668,9 +673,11 @@ TEST( Gamelist, RemoveGameKeepsTheTracksWhenTheFilesStay )
 TEST( Gamelist, RemoveGameKeepsATrackAnotherSheetStillNames )
 {
    Fixture fixture;
-   writeFile( fixture.path( "pcenginecd/gamelist.xml" ),
-              "<gameList><game><path>./A.cue</path></game><game><path>./B.cue</path></game></gameList>" );
-   writeFile( fixture.path( "pcenginecd/A.cue" ), "FILE Shared.bin BINARY\nFILE OnlyA.bin BINARY\n" );
+   writeFile(
+      fixture.path( "pcenginecd/gamelist.xml" ),
+      "<gameList><game><path>./A.cue</path></game><game><path>./B.cue</path></game></gameList>" );
+   writeFile( fixture.path( "pcenginecd/A.cue" ),
+              "FILE Shared.bin BINARY\nFILE OnlyA.bin BINARY\n" );
    writeFile( fixture.path( "pcenginecd/B.cue" ), "FILE Shared.bin BINARY\n" );
    writeFile( fixture.path( "pcenginecd/Shared.bin" ), "shared" );
    writeFile( fixture.path( "pcenginecd/OnlyA.bin" ), "a" );
@@ -680,7 +687,8 @@ TEST( Gamelist, RemoveGameKeepsATrackAnotherSheetStillNames )
    ASSERT_TRUE( list.removeGame( 0 ) );
 
    EXPECT_FALSE( QFileInfo::exists( fixture.path( "pcenginecd/OnlyA.bin" ) ) );
-   EXPECT_TRUE( QFileInfo::exists( fixture.path( "pcenginecd/Shared.bin" ) ) ) << "B.cue still needs it";
+   EXPECT_TRUE( QFileInfo::exists( fixture.path( "pcenginecd/Shared.bin" ) ) )
+      << "B.cue still needs it";
 
    ASSERT_TRUE( list.removeGame( 0 ) );
    EXPECT_FALSE( QFileInfo::exists( fixture.path( "pcenginecd/Shared.bin" ) ) );
@@ -689,7 +697,8 @@ TEST( Gamelist, RemoveGameKeepsATrackAnotherSheetStillNames )
 TEST( Gamelist, RemoveGameNeverDeletesATrackOutsideTheRomFolder )
 {
    Fixture fixture;
-   writeFile( fixture.path( "pcenginecd/gamelist.xml" ), "<gameList><game><path>./Disc.cue</path></game></gameList>" );
+   writeFile( fixture.path( "pcenginecd/gamelist.xml" ),
+              "<gameList><game><path>./Disc.cue</path></game></gameList>" );
    writeFile( fixture.path( "pcenginecd/Disc.cue" ), "FILE ../elsewhere/Track.bin BINARY\n" );
    writeFile( fixture.path( "elsewhere/Track.bin" ), "one" );
 
@@ -840,7 +849,7 @@ TEST( Gamelist, UnlistedRomsAreTheFilesNoGameCoversAndNoMedia )
 
    // Sonic.zip and sub/SONIC.ZIP are listed, the second under another case.
    EXPECT_EQ( unlistedRoms( list ), QStringList( { fixture.path( "snes/Streets.zip" ),
-                                                  fixture.path( "snes/sub/Zelda.sfc" ) } ) );
+                                                   fixture.path( "snes/sub/Zelda.sfc" ) } ) );
 }
 
 TEST( Gamelist, AddGamesWritesPathAndNameAndSurvivesAReload )
@@ -901,7 +910,6 @@ QByteArray readAll( const QString& aPath )
    return file.open( QIODevice::ReadOnly ) ? file.readAll() : QByteArray( "<unreadable>" );
 }
 
-
 TEST( Gamelist, KeepsEveryTopLevelElementThroughASave )
 {
    Fixture fixture;
@@ -931,7 +939,8 @@ TEST( Gamelist, KeepsEveryTopLevelElementThroughASave )
    ASSERT_TRUE( list.addGames( { fixture.path( "mame/b.zip" ) } ) );
 
    const QByteArray saved = readAll( mame.gamelistPath );
-   EXPECT_TRUE( saved.startsWith( "<?xml version=\"1.0\"?>\n<alternativeEmulator>" ) ) << saved.toStdString();
+   EXPECT_TRUE( saved.startsWith( "<?xml version=\"1.0\"?>\n<alternativeEmulator>" ) )
+      << saved.toStdString();
    EXPECT_EQ( saved.count( "<alternativeEmulator>" ), 1 );
    EXPECT_LT( saved.indexOf( "</alternativeEmulator>" ), saved.indexOf( "<gameList>" ) );
    EXPECT_FALSE( saved.contains( "gle-root" ) );
@@ -945,9 +954,11 @@ TEST( Gamelist, KeepsEveryTopLevelElementThroughASave )
 TEST( Gamelist, ReadsADeclaredEncodingAndWritesUtf8 )
 {
    Fixture fixture;
-   writeFile( fixture.path( "gb/gamelist.xml" ),
-              QByteArray( "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n<gameList><game><path>./a.gb</path>"
-                          "<name>K\xE4se</name></game></gameList>\n" ) );
+   writeFile(
+      fixture.path( "gb/gamelist.xml" ),
+      QByteArray(
+         "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n<gameList><game><path>./a.gb</path>"
+         "<name>K\xE4se</name></game></gameList>\n" ) );
 
    Gamelist list;
    const SystemEntry gb{ QStringLiteral( "gb" ), skOther, fixture.path( "gb/gamelist.xml" ) };
@@ -959,7 +970,8 @@ TEST( Gamelist, ReadsADeclaredEncodingAndWritesUtf8 )
 
    Gamelist reloaded;
    ASSERT_TRUE( reloaded.load( gb ) );
-   EXPECT_EQ( reloaded.at( 0 ).name, QString::fromUtf8( "K\xC3\xA4se" ) ) << "the declaration must match the bytes";
+   EXPECT_EQ( reloaded.at( 0 ).name, QString::fromUtf8( "K\xC3\xA4se" ) )
+      << "the declaration must match the bytes";
 }
 
 TEST( Gamelist, SavingBacksUpTheOriginalOncePerLoad )
@@ -1006,7 +1018,8 @@ TEST( Gamelist, AFailedSetFieldsLeavesGameAndDocumentAsTheyWere )
    writeFile( fixture.snes.gamelistPath, Cst_Gamelist );
    ASSERT_TRUE( list.save() );
    const QByteArray saved = readAll( fixture.snes.gamelistPath );
-   EXPECT_EQ( saved.count( "<genre" ), 1 ) << "the undo must remove the <genre> it created, not empty it";
+   EXPECT_EQ( saved.count( "<genre" ), 1 )
+      << "the undo must remove the <genre> it created, not empty it";
    EXPECT_EQ( saved.count( "<hidden" ), 1 ) << "nor leave a <hidden>false</hidden> behind";
    EXPECT_TRUE( saved.contains( "<name>Vanished</name>" ) );
 }
@@ -1210,15 +1223,16 @@ TEST( Gamelist, FailedUndoNamesTheKeptOriginal )
    writeFile( picture, "old" );
 
    int calls = 0;
-   const Result<MediaCopyReport> failed = list.copyMedia(
-      { { 0, true, fixture.path( "src/a.png" ) }, { 2, true, fixture.path( "src/a.png" ) } },
-      [&]( const MediaCopy& ) {
-         if ( calls++ == 0 )
-            return true;
-         EXPECT_TRUE( QFile::remove( picture ) );
-         EXPECT_TRUE( QDir().mkpath( picture + QStringLiteral( "/in-the-way" ) ) );
-         return false;
-      } );
+   const Result<MediaCopyReport> failed =
+      list.copyMedia( { { 0, true, fixture.path( "src/a.png" ) },
+                        { 2, true, fixture.path( "src/a.png" ) } },
+                      [&]( const MediaCopy& ) {
+                         if ( calls++ == 0 )
+                            return true;
+                         EXPECT_TRUE( QFile::remove( picture ) );
+                         EXPECT_TRUE( QDir().mkpath( picture + QStringLiteral( "/in-the-way" ) ) );
+                         return false;
+                      } );
 
    ASSERT_FALSE( failed );
    EXPECT_TRUE( failed.error().contains( QStringLiteral( ".gle-bak" ) ) )
@@ -1335,9 +1349,10 @@ TEST( Gamelist, NewMediaFollowsTheDashStyleOfTheFirstLinkedGame )
 TEST( Gamelist, NewMediaStaysPlainWhenTheLinkIsTheGamesOwnNameNotADashName )
 {
    Fixture fixture;
-   writeFile( fixture.path( "snes/gamelist.xml" ),
-              "<gameList><game><path>./Foo-image.zip</path><image>./plain/Foo-image.png</image></game>"
-              "<game><path>./B.zip</path></game></gameList>" );
+   writeFile(
+      fixture.path( "snes/gamelist.xml" ),
+      "<gameList><game><path>./Foo-image.zip</path><image>./plain/Foo-image.png</image></game>"
+      "<game><path>./B.zip</path></game></gameList>" );
    Gamelist list;
    ASSERT_TRUE( list.load( fixture.snes ) );
 
@@ -1372,7 +1387,8 @@ TEST( Gamelist, ChangeAllRollbackBringsBackAFileTheFirstGameReplaced )
 
    breakSave( fixture, list );
 
-   EXPECT_FALSE( list.setDefaultImageForMissing( QStringLiteral( ":/DefaultPictures/default.png" ) ) );
+   EXPECT_FALSE(
+      list.setDefaultImageForMissing( QStringLiteral( ":/DefaultPictures/default.png" ) ) );
    EXPECT_EQ( readAll( stray ), QByteArray( "old" ) );
    EXPECT_FALSE( QFileInfo::exists( stray + QStringLiteral( ".gle-bak" ) ) );
    EXPECT_FALSE( QFileInfo::exists( fixture.path( "snes/media/images/Sonic.7z.png" ) ) );
@@ -1404,8 +1420,8 @@ TEST( Gamelist, AFolderRomIsOneUnlistedRomAndCanBeAdded )
    ASSERT_TRUE( list.load( fixture.snes ) );
 
    EXPECT_EQ( unlistedRoms( list ), QStringList( { fixture.path( "snes/dig.scummvm" ),
-                                                  fixture.path( "snes/Disc 1/Zelda.sfc" ),
-                                                  fixture.path( "snes/sub/monkey.scummvm" ) } ) );
+                                                   fixture.path( "snes/Disc 1/Zelda.sfc" ),
+                                                   fixture.path( "snes/sub/monkey.scummvm" ) } ) );
 
    const Result<int> added = list.addGames( { fixture.path( "snes/dig.scummvm" ) } );
    ASSERT_TRUE( added ) << added.error().toStdString();
@@ -1413,7 +1429,8 @@ TEST( Gamelist, AFolderRomIsOneUnlistedRomAndCanBeAdded )
    EXPECT_EQ( list.at( list.count() - 1 ).romPath, QStringLiteral( "./dig.scummvm" ) );
    EXPECT_EQ( list.at( list.count() - 1 ).name, QStringLiteral( "dig" ) );
    EXPECT_FALSE( list.at( list.count() - 1 ).isOrphan );
-   EXPECT_EQ( unlistedRoms( list ).size(), 2 ) << "a listed folder ROM, and the files in it, drop out";
+   EXPECT_EQ( unlistedRoms( list ).size(), 2 )
+      << "a listed folder ROM, and the files in it, drop out";
 
    const Result<int> root = list.addGames( { fixture.path( "snes" ) } );
    EXPECT_FALSE( root ) << "the system folder itself is not a ROM";
@@ -1448,12 +1465,14 @@ struct EsdeLayout
    QTemporaryDir dir;
    SystemEntry system;
 
-   explicit EsdeLayout( const QByteArray& aGames = "<game><path>./Sub/Game.zip</path><name>Game</name>"
-                                                   "<image>./images/legacy.png</image></game>"
-                                                   "<game><path>./dig.scummvm</path><name>Dig</name></game>"
-                                                   "<game><path>./Other.zip</path><name>Other</name></game>" )
+   explicit EsdeLayout( const QByteArray& aGames =
+                           "<game><path>./Sub/Game.zip</path><name>Game</name>"
+                           "<image>./images/legacy.png</image></game>"
+                           "<game><path>./dig.scummvm</path><name>Dig</name></game>"
+                           "<game><path>./Other.zip</path><name>Other</name></game>" )
    {
-      writeFile( path( "gl/gamelist.xml" ), "<?xml version=\"1.0\"?>\n<gameList>" + aGames + "</gameList>\n" );
+      writeFile( path( "gl/gamelist.xml" ),
+                 "<?xml version=\"1.0\"?>\n<gameList>" + aGames + "</gameList>\n" );
       writeFile( path( "roms/snes/Sub/Game.zip" ), "rom" );
       writeFile( path( "roms/snes/Sub/Game.7z" ), "rom" );
       writeFile( path( "roms/snes/dig.scummvm/dig.001" ), "rom" );
@@ -1467,7 +1486,10 @@ struct EsdeLayout
                  path( "media/snes" ) };
    }
 
-   QString path( const char* aRelative ) const { return dir.filePath( QLatin1String( aRelative ) ); }
+   QString path( const char* aRelative ) const
+   {
+      return dir.filePath( QLatin1String( aRelative ) );
+   }
 };
 
 QImage tinyPicture()
@@ -1563,9 +1585,10 @@ TEST( GamelistEsde, RemoveGameDeletesItsMediaInEveryTypeFolder )
 
    ASSERT_TRUE( removed ) << removed.error().toStdString();
    EXPECT_TRUE( removed.value().isEmpty() );
-   for ( const char* file : { "roms/snes/Sub/Game.zip", "media/snes/covers/Sub/Game.jpg",
-                              "media/snes/videos/Sub/Game.mp4", "media/snes/screenshots/Sub/Game.png",
-                              "media/snes/manuals/Sub/Game.pdf" } )
+   for ( const char* file :
+         { "roms/snes/Sub/Game.zip", "media/snes/covers/Sub/Game.jpg",
+           "media/snes/videos/Sub/Game.mp4", "media/snes/screenshots/Sub/Game.png",
+           "media/snes/manuals/Sub/Game.pdf" } )
       EXPECT_FALSE( QFileInfo::exists( esde.path( file ) ) ) << file;
    EXPECT_TRUE( QFileInfo::exists( esde.path( "media/snes/covers/Other.jpeg" ) ) );
 }
@@ -1588,7 +1611,8 @@ TEST( GamelistEsde, RemoveGameDeletesTheTracksOfACueSheet )
 
 TEST( GamelistEsde, RemoveGameKeepsMediaAnotherRomWithTheSameStemStillUses )
 {
-   EsdeLayout esde( "<game><path>./Sub/Game.zip</path></game><game><path>./Sub/Game.7z</path></game>" );
+   EsdeLayout esde(
+      "<game><path>./Sub/Game.zip</path></game><game><path>./Sub/Game.7z</path></game>" );
    Gamelist list;
    ASSERT_TRUE( list.load( esde.system ) );
 
@@ -1616,8 +1640,8 @@ TEST( GamelistCopyMedia, LegacyKeepsTheFormatOfAPictureAndOfAVideo )
    Gamelist list;
    ASSERT_TRUE( list.load( fixture.snes ) );
 
-   const Result<MediaCopyReport> copied =
-      list.copyMedia( { { 2, true, fixture.path( "src/a.jpg" ) }, { 2, false, fixture.path( "src/b.webm" ) } } );
+   const Result<MediaCopyReport> copied = list.copyMedia(
+      { { 2, true, fixture.path( "src/a.jpg" ) }, { 2, false, fixture.path( "src/b.webm" ) } } );
 
    ASSERT_TRUE( copied ) << copied.error().toStdString();
    EXPECT_EQ( copied.value().copied, 2 );
@@ -1625,8 +1649,10 @@ TEST( GamelistCopyMedia, LegacyKeepsTheFormatOfAPictureAndOfAVideo )
    const Gamelist saved = reload( fixture );
    EXPECT_EQ( saved.at( 2 ).imagePath, QStringLiteral( "./media/images/Vanished.jpg" ) );
    EXPECT_EQ( saved.at( 2 ).videoPath, QStringLiteral( "./media/videos/Vanished.webm" ) );
-   EXPECT_EQ( readAll( fixture.path( "snes/media/images/Vanished.jpg" ) ), QByteArray( "jpg bytes" ) );
-   EXPECT_EQ( readAll( fixture.path( "snes/media/videos/Vanished.webm" ) ), QByteArray( "webm bytes" ) );
+   EXPECT_EQ( readAll( fixture.path( "snes/media/images/Vanished.jpg" ) ),
+              QByteArray( "jpg bytes" ) );
+   EXPECT_EQ( readAll( fixture.path( "snes/media/videos/Vanished.webm" ) ),
+              QByteArray( "webm bytes" ) );
 }
 
 TEST( GamelistCopyMedia, EsdeKeepsJpgAsIsAndConvertsWhatItCannotRead )
@@ -1649,7 +1675,8 @@ TEST( GamelistCopyMedia, EsdeKeepsJpgAsIsAndConvertsWhatItCannotRead )
    EXPECT_TRUE( QFileInfo::exists( esde.path( "media/snes/covers/dig.scummvm.png" ) ) );
    EXPECT_FALSE( QFileInfo::exists( esde.path( "media/snes/covers/dig.scummvm.jpeg" ) ) );
    EXPECT_FALSE( list.at( 2 ).missingImage );
-   EXPECT_EQ( readAll( esde.system.gamelistPath ), gamelist ) << "ES-DE media never touches the gamelist";
+   EXPECT_EQ( readAll( esde.system.gamelistPath ), gamelist )
+      << "ES-DE media never touches the gamelist";
 }
 
 TEST( GamelistCopyMedia, EsdeReplacesAVideoOfAnotherFormatAndReportsOneItCannotPlay )
@@ -1683,8 +1710,8 @@ TEST( GamelistCopyMedia, AFailedSaveRollsBackEveryFileOfTheBatch )
    const Game before = list.at( 2 );
    breakSave( fixture, list );
 
-   const Result<MediaCopyReport> failed =
-      list.copyMedia( { { 2, true, fixture.path( "src/a.jpg" ) }, { 0, false, fixture.path( "src/b.mp4" ) } } );
+   const Result<MediaCopyReport> failed = list.copyMedia(
+      { { 2, true, fixture.path( "src/a.jpg" ) }, { 0, false, fixture.path( "src/b.mp4" ) } } );
 
    EXPECT_FALSE( failed );
    EXPECT_FALSE( QFileInfo::exists( fixture.path( "snes/media/images/Vanished.jpg" ) ) );
@@ -1697,8 +1724,9 @@ TEST( GamelistCopyMedia, AFailedSaveRollsBackEveryFileOfTheBatch )
 
 TEST( GamelistCopyMedia, EsdeGamesSharingAStemDoNotCostTheOriginalOnRollback )
 {
-   EsdeLayout esde( "<game><path>./Sub/Game.zip</path></game><game><path>./Sub/Game.7z</path></game>"
-                    "<game><path>./Other.zip</path></game>" );
+   EsdeLayout esde(
+      "<game><path>./Sub/Game.zip</path></game><game><path>./Sub/Game.7z</path></game>"
+      "<game><path>./Other.zip</path></game>" );
    writeFile( esde.path( "src/a.jpg" ), "first" );
    writeFile( esde.path( "src/b.jpg" ), "second" );
    writeFile( esde.path( "src/c.jpg" ), "third" );
@@ -1707,9 +1735,11 @@ TEST( GamelistCopyMedia, EsdeGamesSharingAStemDoNotCostTheOriginalOnRollback )
    const QString shared = esde.path( "media/snes/covers/Sub/Game.jpg" );
 
    int asked = 0;
-   const Result<MediaCopyReport> canceled = list.copyMedia(
-      { { 0, true, esde.path( "src/a.jpg" ) }, { 1, true, esde.path( "src/b.jpg" ) }, { 2, true, esde.path( "src/c.jpg" ) } },
-      [&asked]( const MediaCopy& ) { return ++asked < 3; } );
+   const Result<MediaCopyReport> canceled =
+      list.copyMedia( { { 0, true, esde.path( "src/a.jpg" ) },
+                        { 1, true, esde.path( "src/b.jpg" ) },
+                        { 2, true, esde.path( "src/c.jpg" ) } },
+                      [&asked]( const MediaCopy& ) { return ++asked < 3; } );
 
    EXPECT_FALSE( canceled );
    EXPECT_EQ( readAll( shared ), QByteArray( "jpg" ) ) << "the file the user had before the batch";
@@ -1724,19 +1754,23 @@ TEST( GamelistCopyMedia, ProgressRunsBeforeEachFileAndCancelingRollsBackTheFiles
    Gamelist list;
    ASSERT_TRUE( list.load( fixture.snes ) );
    const Game before = list.at( 2 );
-   const QVector<MediaCopy> copies{ { 2, true, fixture.path( "src/a.jpg" ) }, { 0, false, fixture.path( "src/b.mp4" ) } };
+   const QVector<MediaCopy> copies{ { 2, true, fixture.path( "src/a.jpg" ) },
+                                    { 0, false, fixture.path( "src/b.mp4" ) } };
 
    int asked = 0;
-   const Result<MediaCopyReport> canceled = list.copyMedia( copies, [&asked]( const MediaCopy& ) { return ++asked < 2; } );
+   const Result<MediaCopyReport> canceled =
+      list.copyMedia( copies, [&asked]( const MediaCopy& ) { return ++asked < 2; } );
 
    EXPECT_FALSE( canceled );
    EXPECT_EQ( asked, 2 );
-   EXPECT_FALSE( QFileInfo::exists( fixture.path( "snes/media/images/Vanished.jpg" ) ) ) << "the first file is taken back";
+   EXPECT_FALSE( QFileInfo::exists( fixture.path( "snes/media/images/Vanished.jpg" ) ) )
+      << "the first file is taken back";
    EXPECT_EQ( readAll( fixture.path( "snes/media/videos/Sonic.mp4" ) ), QByteArray( "mp4" ) );
    EXPECT_EQ( list.at( 2 ).imagePath, before.imagePath );
 
    asked = 0;
-   const Result<MediaCopyReport> done = list.copyMedia( copies, [&asked]( const MediaCopy& ) { return ++asked > 0; } );
+   const Result<MediaCopyReport> done =
+      list.copyMedia( copies, [&asked]( const MediaCopy& ) { return ++asked > 0; } );
    ASSERT_TRUE( done ) << done.error().toStdString();
    EXPECT_EQ( asked, 2 );
 }
@@ -1755,12 +1789,14 @@ TEST( ApplyScrape, SavesFieldsPictureAndVideoAndSkipsWhatIsOff )
    EXPECT_TRUE( list.at( 2 ).genre.isEmpty() ) << "fields off: nothing is written";
    EXPECT_TRUE( list.at( 2 ).imagePath.isEmpty() );
 
-   const Result<> all = applyScrape( list, 2, values, true, tinyPicture(), fixture.path( "elsewhere/clip.mp4" ) );
+   const Result<> all =
+      applyScrape( list, 2, values, true, tinyPicture(), fixture.path( "elsewhere/clip.mp4" ) );
    ASSERT_TRUE( all ) << all.error().toStdString();
    EXPECT_EQ( list.at( 2 ).genre, QStringLiteral( "Shooter" ) );
    EXPECT_EQ( list.at( 2 ).imagePath, QStringLiteral( "./media/images/Vanished.png" ) );
    EXPECT_EQ( list.at( 2 ).videoPath, QStringLiteral( "./media/videos/Vanished.mp4" ) );
-   EXPECT_EQ( readAll( fixture.path( "elsewhere/clip.mp4" ) ), QByteArray( "video" ) ) << "the caller owns the source";
+   EXPECT_EQ( readAll( fixture.path( "elsewhere/clip.mp4" ) ), QByteArray( "video" ) )
+      << "the caller owns the source";
 }
 
 TEST( ApplyScrape, AFailedStepStopsTheLaterOnesAndKeepsTheEarlierOnes )
@@ -1771,13 +1807,15 @@ TEST( ApplyScrape, AFailedStepStopsTheLaterOnesAndKeepsTheEarlierOnes )
    GameFields values = gameFields( list.at( 2 ) );
    values.genre = QStringLiteral( "Shooter" );
 
-   const Result<> result = applyScrape( list, 2, values, true, tinyPicture(), fixture.path( "absent.mp4" ) );
+   const Result<> result =
+      applyScrape( list, 2, values, true, tinyPicture(), fixture.path( "absent.mp4" ) );
 
    EXPECT_FALSE( result );
    EXPECT_EQ( list.at( 2 ).genre, QStringLiteral( "Shooter" ) );
    EXPECT_FALSE( list.at( 2 ).imagePath.isEmpty() );
    EXPECT_TRUE( list.at( 2 ).videoPath.isEmpty() );
-   EXPECT_EQ( reload( fixture ).at( 2 ).genre, QStringLiteral( "Shooter" ) ) << "saved, not just in memory";
+   EXPECT_EQ( reload( fixture ).at( 2 ).genre, QStringLiteral( "Shooter" ) )
+      << "saved, not just in memory";
 }
 
 }  // namespace

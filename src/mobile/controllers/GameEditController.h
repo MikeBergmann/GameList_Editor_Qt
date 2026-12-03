@@ -3,11 +3,11 @@
 #include "Game.h"
 #include "Result.h"
 
-#include <functional>
 #include <QObject>
 #include <QString>
 #include <QUrl>
 #include <QVariantMap>
+#include <functional>
 
 class GamesController;
 class LibraryController;
@@ -28,7 +28,8 @@ class GameEditController : public QObject
    Q_PROPERTY( bool hashing READ isHashing NOTIFY infoChanged )
 
 public:
-   GameEditController( LibraryController* aLibrary, GamesController* aGames, QObject* aParent = nullptr );
+   GameEditController( LibraryController* aLibrary, GamesController* aGames,
+                       QObject* aParent = nullptr );
    ~GameEditController() override;
 
    // The 12 editable fields by key (name, genre, rating, players, developer, publisher,
@@ -42,8 +43,8 @@ public:
    bool hasVideo() const;
    // File URL of the video, empty when there is none.
    QUrl videoSource() const;
-   // Read-only details as display text by key: gamelist, rom, image, video (a missing file says so),
-   // playcount, lastPlayed, crc32, md5, sha1. Hashes are empty until computeHashes().
+   // Read-only details as display text by key: gamelist, rom, image, video (a missing file says
+   // so), playcount, lastPlayed, crc32, md5, sha1. Hashes are empty until computeHashes().
    QVariantMap info() const;
    bool isHashing() const { return FHashThread != nullptr; }
 
@@ -63,14 +64,18 @@ public:
    Q_INVOKABLE bool changeImage( const QString& aPath );
    Q_INVOKABLE bool changeVideo( const QString& aPath );
    // God Mode: removes the game from the gamelist, and its ROM and media (to the trash where there
-   // is one) when aDeleteFiles. The neighbour becomes the selected game. False (with error()) on failure.
+   // is one) when aDeleteFiles. The neighbour becomes the selected game. False (with error()) on
+   // failure.
    Q_INVOKABLE bool deleteGame( bool aDeleteFiles );
    // Codec name ("AV1", "H.264", ...) of the video, empty when unknown.
    Q_INVOKABLE QString videoCodec() const;
    // Hands the video to the system's player; false when nothing took it.
    Q_INVOKABLE bool openVideoExternally() const;
    // Replaces the default (QDesktopServices) for opening a file, e.g. where file:// is not allowed.
-   void setOpener( std::function<bool( const QString& )> aOpener ) { FOpener = std::move( aOpener ); }
+   void setOpener( std::function<bool( const QString& )> aOpener )
+   {
+      FOpener = std::move( aOpener );
+   }
 
 signals:
    void valuesChanged();

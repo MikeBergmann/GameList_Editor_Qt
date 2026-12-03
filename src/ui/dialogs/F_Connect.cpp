@@ -18,7 +18,9 @@ Frm_Connect::Frm_Connect( QWidget* aParent ) : QDialog( aParent )
    setMinimumWidth( 380 );
 
    QLabel* intro = new QLabel(
-      QStringLiteral( "Choose Actions > Share this library on the other device, then enter what it shows." ), this );
+      QStringLiteral(
+         "Choose Actions > Share this library on the other device, then enter what it shows." ),
+      this );
    intro->setWordWrap( true );
 
    Edt_Host = new QLineEdit( this );
@@ -41,7 +43,8 @@ Frm_Connect::Frm_Connect( QWidget* aParent ) : QDialog( aParent )
    form->addRow( QStringLiteral( "Port" ), Edt_Port );
    form->addRow( QStringLiteral( "Pairing code" ), Edt_Code );
 
-   QDialogButtonBox* buttons = new QDialogButtonBox( QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this );
+   QDialogButtonBox* buttons =
+      new QDialogButtonBox( QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this );
    QPushButton* connectButton = buttons->button( QDialogButtonBox::Ok );
    connectButton->setText( QStringLiteral( "Connect" ) );
    const auto update = [this, connectButton] {
@@ -70,8 +73,9 @@ Frm_Connect::Frm_Connect( QWidget* aParent ) : QDialog( aParent )
       Cbx_Found->addItem( shares.isEmpty() ? QStringLiteral( "(searching the network...)" )
                                            : QStringLiteral( "(choose a device)" ) );
       for ( const FoundShare& share : shares ) {
-         Cbx_Found->addItem( QStringLiteral( "%1 (%2:%3)" ).arg( share.name, share.host ).arg( share.port ),
-                             QStringList{ share.host, QString::number( share.port ) } );
+         Cbx_Found->addItem(
+            QStringLiteral( "%1 (%2:%3)" ).arg( share.name, share.host ).arg( share.port ),
+            QStringList{ share.host, QString::number( share.port ) } );
       }
    } );
    connect( Cbx_Found, &QComboBox::activated, this, [this] {

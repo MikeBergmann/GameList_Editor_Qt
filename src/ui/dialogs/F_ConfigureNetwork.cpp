@@ -87,8 +87,8 @@ void Frm_Network::loadFromSettings()
 
    Edt_ScreenLogin->setText( settings.value( Cst_IniSSUser ).toString() );
    Edt_ScreenPwd->setText( settings.value( Cst_IniSSPwd ).toString() );
-   Cbx_ScrapeLanguage->setCurrentIndex( langFromIndex(
-      settings.value( Cst_IniLanguage, Cst_IniLanguageDefault ).toInt() ) );
+   Cbx_ScrapeLanguage->setCurrentIndex(
+      langFromIndex( settings.value( Cst_IniLanguage, Cst_IniLanguageDefault ).toInt() ) );
 
    Grp_Proxy->setChecked( settings.value( Cst_IniProxyUse, false ).toBool() );
    Edt_ProxyServer->setText( settings.value( Cst_IniProxyServer ).toString() );
@@ -110,9 +110,8 @@ void Frm_Network::saveToSettings()
    settings.setValue( Cst_IniProxyServer, Edt_ProxyServer->text() );
    // An empty port is stored as 0: the scraper treats it as "no port given" and a missing
    // key would read back as an empty string.
-   settings.setValue( Cst_IniProxyPort, Edt_ProxyPort->text().isEmpty()
-                                                            ? QStringLiteral( "0" )
-                                                            : Edt_ProxyPort->text() );
+   settings.setValue( Cst_IniProxyPort, Edt_ProxyPort->text().isEmpty() ? QStringLiteral( "0" )
+                                                                        : Edt_ProxyPort->text() );
    settings.setValue( Cst_IniProxyUser, Edt_ProxyUser->text() );
    settings.setValue( Cst_IniProxyPwd, Edt_ProxyPwd->text() );
 }

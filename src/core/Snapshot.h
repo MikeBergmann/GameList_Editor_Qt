@@ -12,10 +12,16 @@
 
 struct SnapshotFile
 {
-   enum Kind { Rom, Image, Video };
+   enum Kind
+   {
+      Rom,
+      Image,
+      Video
+   };
 
    Kind kind = Rom;
-   QString path;   // relative to the ROM folder (Rom, legacy media) or the media folder (ES-DE media)
+   QString
+      path;   // relative to the ROM folder (Rom, legacy media) or the media folder (ES-DE media)
    qint64 size = 0;
    QString md5;    // empty for a ROM unless the snapshot was asked to hash ROMs
 };

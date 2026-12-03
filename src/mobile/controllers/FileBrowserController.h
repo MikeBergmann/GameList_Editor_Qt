@@ -16,7 +16,8 @@ class FileBrowserController : public QObject
    Q_PROPERTY( QVariantList entries READ entries NOTIFY changed )
 
 public:
-   // aStorageDir holds the volumes: emulated/0 is the internal storage, each other folder an SD card.
+   // aStorageDir holds the volumes: emulated/0 is the internal storage, each other folder an SD
+// card.
    explicit FileBrowserController( QString aStorageDir = QStringLiteral( "/storage" ),
                                    QObject* aParent = nullptr );
 

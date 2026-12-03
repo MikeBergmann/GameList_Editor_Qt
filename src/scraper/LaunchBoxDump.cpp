@@ -26,8 +26,7 @@ const QLatin1String Cst_ZipName( "Metadata.zip" );
 
 LaunchBoxDump::LaunchBoxDump( const QString& aCacheDir, QObject* aParent )
    : QObject( aParent ), FCacheDir( aCacheDir ), FUrl( Cst_ZipUrl )
-{
-}
+{}
 
 LaunchBoxDump::~LaunchBoxDump()
 {
@@ -55,10 +54,10 @@ QString LaunchBoxDump::filePath( const QString& aName ) const
 bool LaunchBoxDump::isCached() const
 {
    const QStringList names = fileNames();
-   return std::all_of( names.begin(), names.end(),
-                       [this]( const QString& aName ) { return QFile::exists( filePath( aName ) ); } );
+   return std::all_of( names.begin(), names.end(), [this]( const QString& aName ) {
+      return QFile::exists( filePath( aName ) );
+   } );
 }
-
 
 void LaunchBoxDump::refresh()
 {
@@ -79,8 +78,7 @@ void LaunchBoxDump::refresh()
       QSettings settings;
       settings.beginGroup( Cst_IniOptions );
       const QByteArray etag = settings.value( Cst_IniLaunchBoxETag ).toString().toUtf8();
-      const QByteArray modified =
-         settings.value( Cst_IniLaunchBoxModified ).toString().toUtf8();
+      const QByteArray modified = settings.value( Cst_IniLaunchBoxModified ).toString().toUtf8();
       if ( !etag.isEmpty() )
          request.setRawHeader( "If-None-Match", etag );
       if ( !modified.isEmpty() )
@@ -98,15 +96,15 @@ void LaunchBoxDump::refresh()
       if ( !FZip ) {
          FZip = std::make_unique<QSaveFile>( filePath( Cst_ZipName ) );
          if ( !FZip->open( QIODevice::WriteOnly ) ) {
-            FWriteError = QStringLiteral( "Cannot write %1: %2" )
-                             .arg( FZip->fileName(), FZip->errorString() );
+            FWriteError =
+               QStringLiteral( "Cannot write %1: %2" ).arg( FZip->fileName(), FZip->errorString() );
             FReply->abort();
             return;
          }
       }
       if ( FZip->write( chunk ) != chunk.size() ) {
-         FWriteError = QStringLiteral( "Cannot write %1: %2" )
-                          .arg( FZip->fileName(), FZip->errorString() );
+         FWriteError =
+            QStringLiteral( "Cannot write %1: %2" ).arg( FZip->fileName(), FZip->errorString() );
          FReply->abort();
       }
    } );

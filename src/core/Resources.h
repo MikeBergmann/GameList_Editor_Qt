@@ -173,7 +173,8 @@ struct SystemInfo
 // The row of aKind; the table is checked to follow the enum order.
 const SystemInfo& systemInfo( SystemKind aKind );
 
-// screenscraper.fr region/country codes (mostly ISO, also asi, wor, oce). Cst_CountryName[cnUnd] is "".
+// screenscraper.fr region/country codes (mostly ISO, also asi, wor, oce). Cst_CountryName[cnUnd] is
+// "".
 extern const char* const Cst_CountryName[cnCount];
 // Country name per UI language, indexed [country][lang].
 extern const char* const Cst_CountryNameFull[cnCount][lnCount];
@@ -288,7 +289,6 @@ inline constexpr QLatin1StringView Cst_SearchText{ "&recherche=" };
 
 // What the scrapers report when nothing matches; ScrapePanel offers a search on it.
 inline constexpr QLatin1StringView Cst_GameNotFound{ "Game not found" };
-
 
 // Reply nodes. French, because the API is.
 inline constexpr QLatin1StringView Cst_DataNode{ "Data" };

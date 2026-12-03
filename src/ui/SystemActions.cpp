@@ -41,7 +41,8 @@ ViewUpdate confirmAndRemove( QWidget* aParent, Gamelist& aGamelist, const QVecto
 
    const auto answer = QMessageBox::question(
       aParent, QStringLiteral( "GameList Editor Qt" ),
-      QStringLiteral( "Remove %1 game(s) %2 from the gamelist?\n\nNo ROM, picture or video file is deleted." )
+      QStringLiteral(
+         "Remove %1 game(s) %2 from the gamelist?\n\nNo ROM, picture or video file is deleted." )
          .arg( aIndexes.size() )
          .arg( aWhat ),
       QMessageBox::Yes | QMessageBox::No, QMessageBox::No );
@@ -79,8 +80,9 @@ ViewUpdate addMissingRoms( QWidget* aParent, Gamelist& aGamelist )
 static bool esdeNotice( QWidget* aParent, const Gamelist& aGamelist )
 {
    if ( aGamelist.conventionalMedia() )
-      QMessageBox::information( aParent, QStringLiteral( "GameList Editor Qt" ),
-                                QStringLiteral( "ES-DE finds media by the ROM's name, so there is nothing to do here." ) );
+      QMessageBox::information(
+         aParent, QStringLiteral( "GameList Editor Qt" ),
+         QStringLiteral( "ES-DE finds media by the ROM's name, so there is nothing to do here." ) );
    return aGamelist.conventionalMedia();
 }
 
@@ -117,7 +119,8 @@ ViewUpdate renameMediaAfterRoms( QWidget* aParent, Gamelist& aGamelist )
    // Strict is the superset: if it finds nothing, no checkbox state can.
    if ( misnamedMedia( aGamelist, true ).isEmpty() ) {
       QMessageBox::information( aParent, QStringLiteral( "GameList Editor Qt" ),
-                                QStringLiteral( "Every picture and video is named after its ROM." ) );
+                                QStringLiteral(
+                                   "Every picture and video is named after its ROM." ) );
       return ViewUpdate::None;
    }
 
@@ -136,9 +139,10 @@ ViewUpdate renameMediaAfterRoms( QWidget* aParent, Gamelist& aGamelist )
 ViewUpdate shrinkLargeImages( QWidget* aParent, Gamelist& aGamelist )
 {
    bool ok = false;
-   const double megabytes = QInputDialog::getDouble(
-      aParent, QStringLiteral( "Shrink large pictures" ),
-      QStringLiteral( "Shrink pictures larger than (MB):" ), 1.0, 0.1, 100.0, 1, &ok );
+   const double megabytes =
+      QInputDialog::getDouble( aParent, QStringLiteral( "Shrink large pictures" ),
+                               QStringLiteral( "Shrink pictures larger than (MB):" ), 1.0, 0.1,
+                               100.0, 1, &ok );
    if ( !ok )
       return ViewUpdate::None;
    const qint64 maxBytes = qRound64( megabytes * 1024 * 1024 );
@@ -155,8 +159,8 @@ ViewUpdate shrinkLargeImages( QWidget* aParent, Gamelist& aGamelist )
    if ( chosen.isEmpty() )
       return ViewUpdate::None;
 
-   QProgressDialog progress( QStringLiteral( "Shrinking pictures..." ), QStringLiteral( "Cancel" ), 0,
-                             static_cast<int>( chosen.size() ), aParent );
+   QProgressDialog progress( QStringLiteral( "Shrinking pictures..." ), QStringLiteral( "Cancel" ),
+                             0, static_cast<int>( chosen.size() ), aParent );
    progress.setWindowModality( Qt::WindowModal );
    progress.setMinimumDuration( 0 );
 
@@ -166,11 +170,13 @@ ViewUpdate shrinkLargeImages( QWidget* aParent, Gamelist& aGamelist )
    } );
    progress.setValue( static_cast<int>( chosen.size() ) );
 
-   QString text = QStringLiteral( "%1 picture(s) shrunk, %2 saved." )
-                     .arg( report.shrunk )
-                     .arg( QLocale().formattedDataSize( report.saved, 1, QLocale::DataSizeTraditionalFormat ) );
+   QString text =
+      QStringLiteral( "%1 picture(s) shrunk, %2 saved." )
+         .arg( report.shrunk )
+         .arg( QLocale().formattedDataSize( report.saved, 1, QLocale::DataSizeTraditionalFormat ) );
    if ( !report.problems.isEmpty() )
-      text += QStringLiteral( "\n\nNot shrunk:\n%1" ).arg( report.problems.join( QLatin1Char( '\n' ) ) );
+      text +=
+         QStringLiteral( "\n\nNot shrunk:\n%1" ).arg( report.problems.join( QLatin1Char( '\n' ) ) );
    QMessageBox::information( aParent, QStringLiteral( "GameList Editor Qt" ), text );
 
    // The links are unchanged, but the editor may be showing a picture that just changed.
@@ -220,10 +226,10 @@ void cleanUpBackups( QWidget* aParent, const Gamelist& aGamelist )
    }
 
    bool ok = false;
-   const int keep = QInputDialog::getInt(
-      aParent, QStringLiteral( "Clean up backups" ),
-      QStringLiteral( "%1 backup(s) found. Keep the newest:" ).arg( found ), std::min( found, 3 ), 0,
-      found, 1, &ok );
+   const int keep =
+      QInputDialog::getInt( aParent, QStringLiteral( "Clean up backups" ),
+                            QStringLiteral( "%1 backup(s) found. Keep the newest:" ).arg( found ),
+                            std::min( found, 3 ), 0, found, 1, &ok );
    if ( !ok )
       return;
 
@@ -238,10 +244,12 @@ void cleanUpBackups( QWidget* aParent, const Gamelist& aGamelist )
 
 void exportGamesList( QWidget* aParent, const Gamelist& aGamelist, const QStringList& aNames )
 {
-   const QString path = QFileDialog::getSaveFileName(
-      aParent, QStringLiteral( "Export games list" ),
-      QDir( aGamelist.romDir() ).filePath( aGamelist.system().folderName + QStringLiteral( ".txt" ) ),
-      QStringLiteral( "Text files (*.txt)" ) );
+   const QString path =
+      QFileDialog::getSaveFileName( aParent, QStringLiteral( "Export games list" ),
+                                    QDir( aGamelist.romDir() )
+                                       .filePath( aGamelist.system().folderName +
+                                                  QStringLiteral( ".txt" ) ),
+                                    QStringLiteral( "Text files (*.txt)" ) );
    if ( path.isEmpty() )
       return;
 
@@ -266,9 +274,9 @@ ViewUpdate deleteOrphans( QWidget* aParent, Gamelist& aGamelist )
 
 ViewUpdate deleteDuplicates( QWidget* aParent, Gamelist& aGamelist )
 {
-   return confirmAndRemove(
-      aParent, aGamelist, duplicateIndexes( aGamelist ),
-      QStringLiteral( "that list a ROM already listed above them (the first stays)" ) );
+   return confirmAndRemove( aParent, aGamelist, duplicateIndexes( aGamelist ),
+                            QStringLiteral(
+                               "that list a ROM already listed above them (the first stays)" ) );
 }
 
 namespace {
@@ -296,8 +304,8 @@ void showSyncReport( QWidget* aParent, const SyncReport& aReport )
       summary << QStringLiteral( "Canceled. Run the sync again to finish." );
 
    QMessageBox box( failed || aReport.canceled ? QMessageBox::Warning : QMessageBox::Information,
-                    QStringLiteral( "GameList Editor Qt" ), summary.join( QLatin1Char( '\n' ) ), QMessageBox::Ok,
-                    aParent );
+                    QStringLiteral( "GameList Editor Qt" ), summary.join( QLatin1Char( '\n' ) ),
+                    QMessageBox::Ok, aParent );
    if ( !details.isEmpty() )
       box.setDetailedText( details.join( QLatin1Char( '\n' ) ) );
    box.exec();
@@ -308,13 +316,15 @@ void showSyncReport( QWidget* aParent, const SyncReport& aReport )
 void syncToOtherFolder( QWidget* aParent, const QString& aMasterRoot )
 {
    const QString title = QStringLiteral( "GameList Editor Qt" );
-   const QString targetRoot = QFileDialog::getExistingDirectory(
-      aParent, QStringLiteral( "Sync to folder" ), QFileInfo( aMasterRoot ).absolutePath() );
+   const QString targetRoot =
+      QFileDialog::getExistingDirectory( aParent, QStringLiteral( "Sync to folder" ),
+                                         QFileInfo( aMasterRoot ).absolutePath() );
    if ( targetRoot.isEmpty() )
       return;
 
    if ( sameLocation( targetRoot, aMasterRoot ) ) {
-      QMessageBox::warning( aParent, title, QStringLiteral( "That is the folder you are syncing from." ) );
+      QMessageBox::warning( aParent, title,
+                            QStringLiteral( "That is the folder you are syncing from." ) );
       return;
    }
 
@@ -322,7 +332,8 @@ void syncToOtherFolder( QWidget* aParent, const QString& aMasterRoot )
    applySystemMap( master );
 
    // Limitation: planning runs on the UI thread, repainting every 50 ms. Upgrade: plan in a worker.
-   QProgressDialog analysing( QStringLiteral( "Reading the gamelists..." ), QStringLiteral( "Cancel" ), 0, 0, aParent );
+   QProgressDialog analysing( QStringLiteral( "Reading the gamelists..." ),
+                              QStringLiteral( "Cancel" ), 0, 0, aParent );
    analysing.setWindowTitle( QStringLiteral( "Analysing" ) );
    analysing.setWindowModality( Qt::WindowModal );
    analysing.setMinimumDuration( 0 );
@@ -331,22 +342,27 @@ void syncToOtherFolder( QWidget* aParent, const QString& aMasterRoot )
    QElapsedTimer clock;
    clock.start();
    qint64 lastPaint = -1000;
-   const SyncPlan plan = planSync( master, targetRoot, [&]( const QString& aMessage, int aDone, int aTotal ) {
-      if ( clock.elapsed() - lastPaint >= 50 ) {
-         lastPaint = clock.elapsed();
-         analysing.setMaximum( aTotal );
-         analysing.setValue( aDone );
-         analysing.setLabelText( QStringLiteral( "System %1 of %2\n%3" ).arg( aDone + 1 ).arg( aTotal ).arg( aMessage ) );
-         QCoreApplication::processEvents();
-      }
-      return !analysing.wasCanceled();
-   } );
+   const SyncPlan plan =
+      planSync( master, targetRoot, [&]( const QString& aMessage, int aDone, int aTotal ) {
+         if ( clock.elapsed() - lastPaint >= 50 ) {
+            lastPaint = clock.elapsed();
+            analysing.setMaximum( aTotal );
+            analysing.setValue( aDone );
+            analysing.setLabelText( QStringLiteral( "System %1 of %2\n%3" )
+                                       .arg( aDone + 1 )
+                                       .arg( aTotal )
+                                       .arg( aMessage ) );
+            QCoreApplication::processEvents();
+         }
+         return !analysing.wasCanceled();
+      } );
    analysing.close();
    if ( plan.canceled )
       return;
 
    if ( plan.systems.isEmpty() ) {
-      QMessageBox::information( aParent, title, QStringLiteral( "Nothing to sync: the target is up to date." ) );
+      QMessageBox::information( aParent, title,
+                                QStringLiteral( "Nothing to sync: the target is up to date." ) );
       return;
    }
 
@@ -356,7 +372,8 @@ void syncToOtherFolder( QWidget* aParent, const QString& aMasterRoot )
 
    const int steps = syncStepCount( chosen );
 
-   QProgressDialog progress( QStringLiteral( "Syncing..." ), QStringLiteral( "Cancel" ), 0, steps, aParent );
+   QProgressDialog progress( QStringLiteral( "Syncing..." ), QStringLiteral( "Cancel" ), 0, steps,
+                             aParent );
    progress.setWindowTitle( QStringLiteral( "Syncing" ) );
    progress.setWindowModality( Qt::WindowModal );
    progress.setMinimumDuration( 0 );
@@ -368,7 +385,10 @@ void syncToOtherFolder( QWidget* aParent, const QString& aMasterRoot )
    int done = 0;
    const SyncReport report = applySync( chosen, [&]( const QString& aMessage ) {
       progress.setValue( qMin( done++, steps ) );
-      progress.setLabelText( QStringLiteral( "Step %1 of %2\n%3" ).arg( qMin( done, steps ) ).arg( steps ).arg( aMessage ) );
+      progress.setLabelText( QStringLiteral( "Step %1 of %2\n%3" )
+                                .arg( qMin( done, steps ) )
+                                .arg( steps )
+                                .arg( aMessage ) );
       QCoreApplication::processEvents();
       return !progress.wasCanceled();
    } );
@@ -397,7 +417,8 @@ void runWorker( QWidget* aParent, const QString& aTitle, int aMaximum,
    std::atomic<int> steps{ 0 };
    QMutex lock;
    QString message;
-   QObject::connect( &dialog, &QProgressDialog::canceled, &dialog, [&canceled] { canceled = true; } );
+   QObject::connect( &dialog, &QProgressDialog::canceled, &dialog,
+                     [&canceled] { canceled = true; } );
 
    const SyncProgress report = [&]( const QString& aMessage ) {
       {
@@ -437,14 +458,17 @@ QString pullFromOtherInstance( QWidget* aParent, const QString& aOpenRoot )
    const QString targetRoot =
       !aOpenRoot.isEmpty()
          ? aOpenRoot
-         : QFileDialog::getExistingDirectory( aParent, QStringLiteral( "Sync into folder" ), QDir::homePath() );
+         : QFileDialog::getExistingDirectory( aParent, QStringLiteral( "Sync into folder" ),
+                                              QDir::homePath() );
    if ( targetRoot.isEmpty() )
       return {};
 
    const ShareClient client( connectDialog.host(), connectDialog.port(), connectDialog.code() );
    RemotePlan prepared;
    runWorker( aParent, QStringLiteral( "Reading the other device" ), 0,
-              [&]( const SyncProgress& aProgress ) { prepared = planRemote( client, targetRoot, aProgress ); } );
+              [&]( const SyncProgress& aProgress ) {
+                 prepared = planRemote( client, targetRoot, aProgress );
+              } );
    if ( prepared.plan.canceled )
       return {};
    if ( !prepared.error.isEmpty() ) {
@@ -452,7 +476,8 @@ QString pullFromOtherInstance( QWidget* aParent, const QString& aOpenRoot )
       return {};
    }
    if ( prepared.plan.systems.isEmpty() ) {
-      QMessageBox::information( aParent, title, QStringLiteral( "Nothing to sync: the target is up to date." ) );
+      QMessageBox::information( aParent, title,
+                                QStringLiteral( "Nothing to sync: the target is up to date." ) );
       return {};
    }
 
@@ -461,18 +486,20 @@ QString pullFromOtherInstance( QWidget* aParent, const QString& aOpenRoot )
       return {};
 
    SyncReport report;
-   runWorker( aParent, QStringLiteral( "Syncing" ), syncStepCount( chosen ), [&]( const SyncProgress& aProgress ) {
-      for ( const SystemPlan& system : chosen.systems ) {
-         if ( system.isEmpty() )
-            continue;
-         report.systems.append(
-            applySystem( system, aProgress, prepared.sources.value( system.pair.source.folderName ).get() ) );
-         if ( report.systems.last().canceled ) {
-            report.canceled = true;
-            break;
-         }
-      }
-   } );
+   runWorker( aParent, QStringLiteral( "Syncing" ), syncStepCount( chosen ),
+              [&]( const SyncProgress& aProgress ) {
+                 for ( const SystemPlan& system : chosen.systems ) {
+                    if ( system.isEmpty() )
+                       continue;
+                    report.systems.append( applySystem(
+                       system, aProgress,
+                       prepared.sources.value( system.pair.source.folderName ).get() ) );
+                    if ( report.systems.last().canceled ) {
+                       report.canceled = true;
+                       break;
+                    }
+                 }
+              } );
 
    showSyncReport( aParent, report );
    return targetRoot;

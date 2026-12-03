@@ -28,11 +28,16 @@ QString describe( const SystemPlan& aSystem )
    if ( updated )
       parts << QStringLiteral( "%1 updated" ).arg( updated );
    if ( romFiles )
-      parts << QStringLiteral( "%1 ROM files (%2)" ).arg( romFiles ).arg( syncSize( aSystem.romBytes ) );
+      parts << QStringLiteral( "%1 ROM files (%2)" )
+                  .arg( romFiles )
+                  .arg( syncSize( aSystem.romBytes ) );
    if ( media )
       parts << QStringLiteral( "%1 media files" ).arg( media );
 
-   QString text = QStringLiteral( "%1: %2" ).arg( syncSystemName( aSystem ), parts.isEmpty() ? QStringLiteral( "nothing to do" ) : parts.join( QStringLiteral( ", " ) ) );
+   QString text =
+      QStringLiteral( "%1: %2" )
+         .arg( syncSystemName( aSystem ), parts.isEmpty() ? QStringLiteral( "nothing to do" )
+                                                          : parts.join( QStringLiteral( ", " ) ) );
    if ( aSystem.createTarget )
       text += QStringLiteral( " (new gamelist)" );
    return text;
@@ -45,7 +50,9 @@ QString notes( const SyncPlan& aPlan )
    for ( const SystemPlan& system : aPlan.systems ) {
       const QString name = syncSystemName( system );
       if ( !system.targetOnly.isEmpty() )
-         lines << QStringLiteral( "%1: %2 game(s) only on the target, kept." ).arg( name ).arg( system.targetOnly.size() );
+         lines << QStringLiteral( "%1: %2 game(s) only on the target, kept." )
+                     .arg( name )
+                     .arg( system.targetOnly.size() );
       for ( const QString& problem : system.problems )
          lines << QStringLiteral( "%1: %2" ).arg( name, problem );
    }
@@ -59,11 +66,12 @@ Frm_Sync::Frm_Sync( QWidget* aParent ) : QDialog( aParent )
    setWindowTitle( QStringLiteral( "Sync to other folder" ) );
    resize( 680, 480 );
 
-   QLabel* intro = new QLabel(
-      QStringLiteral( "Stop EmulationStation on the target device before you start: it rewrites its "
-                      "gamelists on exit and would undo this.\nGames only on the target are kept. "
-                      "Favorites, hidden flags and play counts stay as they are on each device." ),
-      this );
+   QLabel* intro =
+      new QLabel( QStringLiteral(
+                     "Stop EmulationStation on the target device before you start: it rewrites its "
+                     "gamelists on exit and would undo this.\nGames only on the target are kept. "
+                     "Favorites, hidden flags and play counts stay as they are on each device." ),
+                  this );
    intro->setWordWrap( true );
 
    Lst_Systems = new QTreeWidget( this );
@@ -79,7 +87,8 @@ Frm_Sync::Frm_Sync( QWidget* aParent ) : QDialog( aParent )
    Txt_Notes->setObjectName( QStringLiteral( "Txt_Notes" ) );
    Txt_Notes->setReadOnly( true );
 
-   QDialogButtonBox* buttons = new QDialogButtonBox( QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this );
+   QDialogButtonBox* buttons =
+      new QDialogButtonBox( QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this );
    Btn_Start = buttons->button( QDialogButtonBox::Ok );
    Btn_Start->setText( QStringLiteral( "Start" ) );
    connect( buttons, &QDialogButtonBox::accepted, this, &QDialog::accept );
@@ -141,7 +150,8 @@ SyncPlan Frm_Sync::Execute( const SyncPlan& aPlan )
       // Not through the item, so a system with nothing to do can still be looked at.
       QPushButton* details = new QPushButton( QStringLiteral( "Details..." ), Lst_Systems );
       details->setObjectName( QStringLiteral( "Btn_Details" ) );
-      connect( details, &QPushButton::clicked, this, [this, &aPlan, row] { showDetails( aPlan.systems.at( row ) ); } );
+      connect( details, &QPushButton::clicked, this,
+               [this, &aPlan, row] { showDetails( aPlan.systems.at( row ) ); } );
       Lst_Systems->setItemWidget( item, 1, details );
    }
    Txt_Notes->setPlainText( notes( aPlan ) );

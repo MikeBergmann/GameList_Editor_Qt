@@ -39,8 +39,8 @@ QHash<QString, QString> mediaIndex( const QDir& aDir, const QString& aMimePrefix
    QHash<QString, QString> index;
    for ( const QString& name : aDir.entryList( QDir::Files ) ) {
       if ( !mimes.mimeTypeForFile( name, QMimeDatabase::MatchExtension )
-              .name()
-              .startsWith( aMimePrefix ) )
+               .name()
+               .startsWith( aMimePrefix ) )
          continue;
 
       const QString key = QFileInfo( name ).completeBaseName().toLower();
@@ -86,9 +86,10 @@ QVector<int> duplicateIndexes( const Gamelist& aList )
          continue;
 
       QStringList& bucket = seen[QFileInfo( path ).fileName().toLower()];
-      const bool repeated = std::any_of( bucket.cbegin(), bucket.cend(), [&]( const QString& aSeen ) {
-         return sameFileOnDisk( aSeen, path, aList.foldsCase() );
-      } );
+      const bool repeated =
+         std::any_of( bucket.cbegin(), bucket.cend(), [&]( const QString& aSeen ) {
+            return sameFileOnDisk( aSeen, path, aList.foldsCase() );
+         } );
       if ( repeated )
          found.append( index );
       else
@@ -118,20 +119,21 @@ QStringList unlistedRoms( const Gamelist& aList )
    // EmulationStation's config, not here. A stray odd file shows up in the
    // list and gets unticked; Browse covers anything this hides.
    static const QSet<QString> notRoms = {
-      QStringLiteral( "xml" ),  QStringLiteral( "txt" ),   QStringLiteral( "png" ),
-      QStringLiteral( "jpg" ),  QStringLiteral( "jpeg" ),  QStringLiteral( "gif" ),
-      QStringLiteral( "bmp" ),  QStringLiteral( "mp4" ),   QStringLiteral( "avi" ),
-      QStringLiteral( "mkv" ),  QStringLiteral( "pdf" ),   QStringLiteral( "srm" ),
-      QStringLiteral( "sav" ),  QStringLiteral( "state" ), QStringLiteral( "cfg" ),
-      QStringLiteral( "ini" ),  QStringLiteral( "nfo" ),   QStringLiteral( "bak" ),
+      QStringLiteral( "xml" ), QStringLiteral( "txt" ),   QStringLiteral( "png" ),
+      QStringLiteral( "jpg" ), QStringLiteral( "jpeg" ),  QStringLiteral( "gif" ),
+      QStringLiteral( "bmp" ), QStringLiteral( "mp4" ),   QStringLiteral( "avi" ),
+      QStringLiteral( "mkv" ), QStringLiteral( "pdf" ),   QStringLiteral( "srm" ),
+      QStringLiteral( "sav" ), QStringLiteral( "state" ), QStringLiteral( "cfg" ),
+      QStringLiteral( "ini" ), QStringLiteral( "nfo" ),   QStringLiteral( "bak" ),
    };
 
    const QDir systemDir( aList.romDir() );
    QStringList found;
    QStringList pending{ aList.romDir() };
    while ( !pending.isEmpty() ) {
-      for ( const QFileInfo& info : QDir( pending.takeLast() )
-                                       .entryInfoList( QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot ) ) {
+      for ( const QFileInfo& info :
+            QDir( pending.takeLast() )
+               .entryInfoList( QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot ) ) {
          const QString path = info.filePath();
          const QString suffix = info.suffix().toLower();
          const QString relative = systemDir.relativeFilePath( path );
@@ -160,8 +162,8 @@ QStringList unlistedRoms( const Gamelist& aList )
 QStringList gamelistBackups( const Gamelist& aList )
 {
    const QFileInfo gamelist( aList.system().gamelistPath );
-   QStringList found = gamelist.dir().entryList(
-      { Gamelist::backupFilter( gamelist.fileName() ) }, QDir::Files, QDir::Name | QDir::Reversed );
+   QStringList found = gamelist.dir().entryList( { Gamelist::backupFilter( gamelist.fileName() ) },
+                                                 QDir::Files, QDir::Name | QDir::Reversed );
    for ( QString& name : found )
       name = gamelist.dir().filePath( name );
    return found;
@@ -180,7 +182,9 @@ Result<int> deleteOldBackups( const Gamelist& aList, int aKeep )
    }
 
    if ( !stuck.isEmpty() )
-      return Error{ QStringLiteral( "Could not delete:\n%1" ).arg( stuck.join( QLatin1Char( '\n' ) ) ) };
+      return Error{
+         QStringLiteral( "Could not delete:\n%1" ).arg( stuck.join( QLatin1Char( '\n' ) ) )
+      };
    return removed;
 }
 
@@ -319,7 +323,6 @@ QVector<OversizedImage> oversizedImages( const Gamelist& aList, qint64 aMaxBytes
    return found;
 }
 
-
 QString videoCodecName( const QString& aPath )
 {
    struct Codec
@@ -327,7 +330,7 @@ QString videoCodecName( const QString& aPath )
       const char* fourcc;
       const char* name;
    };
-   static const Codec codecs[] = { { "av01", "AV1" },  { "hvc1", "H.265" }, { "hev1", "H.265" },
+   static const Codec codecs[] = { { "av01", "AV1" },   { "hvc1", "H.265" }, { "hev1", "H.265" },
                                    { "avc1", "H.264" }, { "avc3", "H.264" }, { "vp09", "VP9" } };
    constexpr qint64 Cst_MaxMoov = 16 * 1024 * 1024;
 

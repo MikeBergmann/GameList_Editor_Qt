@@ -87,7 +87,8 @@ public:
    static QString backupFilter( const QString& aGamelistName );
 
    // Saves. An Error leaves games, document and file as they were.
-   Result<> setFields( const QVector<int>& aTargets, const GameFields& aValues, GameFieldSet aWhich );
+   Result<> setFields( const QVector<int>& aTargets, const GameFields& aValues,
+                       GameFieldSet aWhich );
 
    // Different values per game, in one save. Same Error rule as above.
    Result<> setFields( const QVector<FieldUpdate>& aUpdates );
@@ -103,7 +104,8 @@ public:
    // become PNG) and the videos in Cst_EsdeVideoExtensions (others are skipped and reported).
    // One save; an Error leaves games, files and the gamelist as they were.
    // aProgress runs before each file; returning false cancels with an Error.
-   Result<MediaCopyReport> copyMedia( const QVector<MediaCopy>& aCopies, const MediaProgress& aProgress = {} );
+   Result<MediaCopyReport> copyMedia( const QVector<MediaCopy>& aCopies,
+                                      const MediaProgress& aProgress = {} );
 
    Result<> removeImage( int aIndex );
    Result<> removeVideo( int aIndex );
@@ -153,12 +155,13 @@ public:
    // Whether the volume treats Sonic.zip and sonic.zip as one file.
    bool foldsCase() const { return FFoldsCase; }
 
-
    bool nameIsDuplicated( const QString& aName ) const { return FNameCounts.value( aName ) > 1; }
-   bool romIsDuplicated( const QString& aRomName ) const { return FRomCounts.value( aRomName ) > 1; }
+   bool romIsDuplicated( const QString& aRomName ) const
+   {
+      return FRomCounts.value( aRomName ) > 1;
+   }
 
 private:
-
    Result<> checkIndex( int aIndex ) const;
 
    // Whether an entry other than aSkip (-1: none) has the same file in aMember.
@@ -174,7 +177,6 @@ private:
 
    // Does not save.
    void applyFields( const QVector<int>& aTargets, const GameFields& aValues, GameFieldSet aWhich );
-
 
    Game gameFromNode( const QDomElement& aNode ) const;
 
@@ -193,11 +195,11 @@ private:
    {
       int index = -1;
       bool isImage = true;
-      QString target;     // the file written, or the new name of a renamed one
-      QString backup;     // what was there before, moved aside; empty if nothing was
+      QString target;  // the file written, or the new name of a renamed one
+      QString backup;  // what was there before, moved aside; empty if nothing was
       QString movedFrom;  // the old name of a renamed file; empty unless a rename
-      QString stale;      // ES-DE: the same media in another format, dropped once committed
-      Game before;        // the game as it was, link text included
+      QString stale;  // ES-DE: the same media in another format, dropped once committed
+      Game before;  // the game as it was, link text included
    };
 
    // Does not save. On an Error nothing has changed.

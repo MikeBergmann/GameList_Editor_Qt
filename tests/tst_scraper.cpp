@@ -244,7 +244,8 @@ TEST( Scraper, QueryOmitsUserLoginWhenEitherHalfIsMissing )
    ScrapeRequest request;
    request.ssLogin = QStringLiteral( "user" );
 
-   EXPECT_FALSE( QUrlQuery( QUrl( buildGameQuery( request ) ) ).hasQueryItem( QStringLiteral( "ssid" ) ) );
+   EXPECT_FALSE(
+      QUrlQuery( QUrl( buildGameQuery( request ) ) ).hasQueryItem( QStringLiteral( "ssid" ) ) );
 }
 
 // Bytes worked out by hand from key(i) = (0xA5 + 31*i) & 0xFF, not by calling the encoder,
@@ -267,7 +268,8 @@ TEST( Scraper, SearchQueryEncodesTheTextAndSendsNoRomFields )
    request.ssLogin = QStringLiteral( "user" );
    request.ssPassword = QStringLiteral( "pw" );
 
-   const QUrlQuery query{ QUrl( buildSearchQuery( request, QStringLiteral( "Sonic & Knuckles #2" ) ) ) };
+   const QUrlQuery query{ QUrl(
+      buildSearchQuery( request, QStringLiteral( "Sonic & Knuckles #2" ) ) ) };
    EXPECT_EQ( query.queryItemValue( QStringLiteral( "recherche" ), QUrl::FullyDecoded ),
               QStringLiteral( "Sonic & Knuckles #2" ) );
    EXPECT_EQ( query.queryItemValue( QStringLiteral( "systemeid" ) ), QStringLiteral( "3" ) );
@@ -306,8 +308,8 @@ note after the document
    EXPECT_EQ( found.value()[1].name, QStringLiteral( "Sonic Ball 2" ) );
    EXPECT_TRUE( found.value()[1].releaseDate.isEmpty() );
 
-   const Result<ScrapedInfo> picked = parseScrapeResponse(
-      found.value()[0].xml, { QStringLiteral( "ss" ) }, false, lnEnglish );
+   const Result<ScrapedInfo> picked =
+      parseScrapeResponse( found.value()[0].xml, { QStringLiteral( "ss" ) }, false, lnEnglish );
    ASSERT_TRUE( picked ) << picked.error().toStdString();
    EXPECT_EQ( picked.value().name, QStringLiteral( "Sonic Ball" ) );
    EXPECT_EQ( picked.value().pictures.size(), 1 );

@@ -1,0 +1,5 @@
+# Formatting-only commits, skipped by `git blame` (git config blame.ignoreRevsFile .git-blame-ignore-revs)
+# and by GitHub's blame view automatically.
+
+# Apply clang-format to all sources
+6fa474380ca1a0032329151d535f24d5f0b0f57f

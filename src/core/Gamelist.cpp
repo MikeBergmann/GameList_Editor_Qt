@@ -35,23 +35,28 @@ const QString Cst_BackupSuffix = QStringLiteral( ".bak" );
 constexpr QLatin1StringView Cst_EsdeImageType{ "covers" };
 constexpr QLatin1StringView Cst_EsdeVideoType{ "videos" };
 const QStringList Cst_EsdeMediaTypes = {
-   QStringLiteral( "3dboxes" ),   QStringLiteral( "backcovers" ),    QStringLiteral( "covers" ),
-   QStringLiteral( "custom" ),    QStringLiteral( "fanart" ),        QStringLiteral( "manuals" ),
-   QStringLiteral( "marquees" ),  QStringLiteral( "miximages" ),     QStringLiteral( "physicalmedia" ),
-   QStringLiteral( "screenshots" ), QStringLiteral( "titlescreens" ), QStringLiteral( "videos" ) };
+   QStringLiteral( "3dboxes" ),       QStringLiteral( "backcovers" ),
+   QStringLiteral( "covers" ),        QStringLiteral( "custom" ),
+   QStringLiteral( "fanart" ),        QStringLiteral( "manuals" ),
+   QStringLiteral( "marquees" ),      QStringLiteral( "miximages" ),
+   QStringLiteral( "physicalmedia" ), QStringLiteral( "screenshots" ),
+   QStringLiteral( "titlescreens" ),  QStringLiteral( "videos" )
+};
 
 // Best first. ES-DE tries lowercase names only, so .jpeg and .PNG count as missing there.
 const QStringList Cst_EsdeImageExtensions = { QStringLiteral( "jpg" ), QStringLiteral( "png" ),
                                               QStringLiteral( "webp" ) };
-const QStringList Cst_EsdeVideoExtensions = {
-   QStringLiteral( "mp4" ), QStringLiteral( "mkv" ), QStringLiteral( "avi" ), QStringLiteral( "wmv" ),
-   QStringLiteral( "mov" ), QStringLiteral( "webm" ), QStringLiteral( "m4v" ) };
+const QStringList Cst_EsdeVideoExtensions = { QStringLiteral( "mp4" ), QStringLiteral( "mkv" ),
+                                              QStringLiteral( "avi" ), QStringLiteral( "wmv" ),
+                                              QStringLiteral( "mov" ), QStringLiteral( "webm" ),
+                                              QStringLiteral( "m4v" ) };
 
 // The ROM's path without its extension, and a folder ROM (ScummVM) keeps its whole name.
 QString mediaStem( const Game& aGame )
 {
    const QFileInfo info( QDir::cleanPath( aGame.romPath ) );
-   const QString base = QFileInfo( aGame.physicalRomPath ).isDir() ? info.fileName() : info.completeBaseName();
+   const QString base =
+      QFileInfo( aGame.physicalRomPath ).isDir() ? info.fileName() : info.completeBaseName();
    return info.path() == QLatin1String( "." ) ? base : info.path() + QLatin1Char( '/' ) + base;
 }
 
@@ -63,9 +68,11 @@ QStringList discardEsdeMedia( const QString& aMediaDir, const Game& aGame, bool 
    const Qt::CaseSensitivity sensitivity = aFoldsCase ? Qt::CaseInsensitive : Qt::CaseSensitive;
 
    for ( const QString& type : Cst_EsdeMediaTypes ) {
-      const QDir folder( resolvePath( QDir::cleanPath( aMediaDir + QLatin1Char( '/' ) + type + QLatin1Char( '/' ) + stem.path() ) ) );
+      const QDir folder( resolvePath( QDir::cleanPath( aMediaDir + QLatin1Char( '/' ) + type +
+                                                       QLatin1Char( '/' ) + stem.path() ) ) );
       for ( const QFileInfo& file : folder.entryInfoList( QDir::Files ) ) {
-         if ( file.completeBaseName().compare( stem.fileName(), sensitivity ) == 0 && !discardFile( file.filePath() ) )
+         if ( file.completeBaseName().compare( stem.fileName(), sensitivity ) == 0 &&
+              !discardFile( file.filePath() ) )
             stuck << file.filePath();
       }
    }
@@ -105,7 +112,6 @@ QString writeTarget( const QString& aSystemDir, const QString& aLink )
    return QDir( resolvePath( info.path() ) ).filePath( info.fileName() );
 }
 
-
 // An empty link counts as missing.
 bool fileMissing( const QString& aPath )
 {
@@ -117,7 +123,9 @@ bool fileMissing( const QString& aPath )
 QString esdeMediaSuffix( bool aIsImage, const QString& aSuffix )
 {
    const QString lower = aSuffix.toLower();
-   return ( aIsImage ? Cst_EsdeImageExtensions : Cst_EsdeVideoExtensions ).contains( lower ) ? lower : QString();
+   return ( aIsImage ? Cst_EsdeImageExtensions : Cst_EsdeVideoExtensions ).contains( lower )
+             ? lower
+             : QString();
 }
 
 QString Gamelist::domText( int aIndex, QLatin1StringView aName ) const
@@ -143,13 +151,15 @@ Result<> Gamelist::load( const SystemEntry& aSystem, bool aAllowEmpty )
 
    QFile file( aSystem.gamelistPath );
    if ( !file.open( QIODevice::ReadOnly ) )
-      return Error{ QStringLiteral( "Cannot read %1: %2" )
-                       .arg( aSystem.gamelistPath, file.errorString() ) };
+      return Error{
+         QStringLiteral( "Cannot read %1: %2" ).arg( aSystem.gamelistPath, file.errorString() )
+      };
 
    QString parseError;
    int line = 0;
    int column = 0;
-   if ( !FDocument.setContent( wrapInRoot( file.readAll(), Cst_Wrapper ), &parseError, &line, &column ) ) {
+   if ( !FDocument.setContent( wrapInRoot( file.readAll(), Cst_Wrapper ), &parseError, &line,
+                               &column ) ) {
       return Error{ QStringLiteral( "%1 is not valid XML: %2 (line %3, column %4)" )
                        .arg( aSystem.gamelistPath, parseError )
                        .arg( line )
@@ -178,8 +188,8 @@ Result<> Gamelist::load( const SystemEntry& aSystem, bool aAllowEmpty )
    bool imageFolderFound = false;
    bool videoFolderFound = false;
 
-   for ( QDomElement node = FGameList.firstChildElement( Cst_Game );
-         !node.isNull(); node = node.nextSiblingElement( Cst_Game ) ) {
+   for ( QDomElement node = FGameList.firstChildElement( Cst_Game ); !node.isNull();
+         node = node.nextSiblingElement( Cst_Game ) ) {
 
       if ( !node.hasChildNodes() )
          continue;
@@ -247,7 +257,8 @@ Game Gamelist::gameFromNode( const QDomElement& aNode ) const
 QString Gamelist::conventionalPath( const Game& aGame, bool aIsImage, const QString& aSuffix ) const
 {
    const QString suffix = !aSuffix.isEmpty() ? aSuffix
-                          : aIsImage ? Cst_ImageSuffixPng : Cst_VideoSuffixMp4;
+                          : aIsImage         ? Cst_ImageSuffixPng
+                                             : Cst_VideoSuffixMp4;
    return FMediaDir + QLatin1Char( '/' ) + ( aIsImage ? Cst_EsdeImageType : Cst_EsdeVideoType ) +
           QLatin1Char( '/' ) + mediaStem( aGame ) + suffix;
 }
@@ -272,7 +283,8 @@ void Gamelist::indexMedia()
    if ( !conventionalMedia() )
       return;
 
-   const auto index = [this]( QLatin1StringView aType, const QStringList& aExtensions, QHash<QString, QString>& aIndex ) {
+   const auto index = [this]( QLatin1StringView aType, const QStringList& aExtensions,
+                              QHash<QString, QString>& aIndex ) {
       const QDir folder( resolvePath( FMediaDir + QLatin1Char( '/' ) + aType ) );
       const auto rank = [&]( const QString& aPath ) {
          const QString extension = QFileInfo( aPath ).suffix();
@@ -286,7 +298,8 @@ void Gamelist::indexMedia()
             continue;
 
          const QFileInfo info( path );
-         const QString stem = folder.relativeFilePath( info.path() + QLatin1Char( '/' ) + info.completeBaseName() );
+         const QString stem =
+            folder.relativeFilePath( info.path() + QLatin1Char( '/' ) + info.completeBaseName() );
          const QString key = fileKey( stem, FFoldsCase );
          const auto found = aIndex.constFind( key );
          if ( found == aIndex.constEnd() || rank( path ) < rank( found.value() ) )
@@ -324,7 +337,9 @@ Result<int> Gamelist::addGames( const QStringList& aRomPaths )
       if ( !( info.isFile() || info.isDir() ) || relative == QLatin1String( "." ) ||
            relative.startsWith( QLatin1String( ".." ) ) ) {
          rollback();
-         return Error{ QStringLiteral( "%1 is not a file or folder inside %2." ).arg( path, FRomDir ) };
+         return Error{
+            QStringLiteral( "%1 is not a file or folder inside %2." ).arg( path, FRomDir )
+         };
       }
 
       // Already listed, or picked twice: nothing to add, and not an error.
@@ -374,7 +389,8 @@ Result<> Gamelist::checkIndex( int aIndex ) const
 
 QString Gamelist::backupPath( const QString& aGamelistPath )
 {
-   return aGamelistPath + QDateTime::currentDateTime().toString( Cst_BackupStamp ) + Cst_BackupSuffix;
+   return aGamelistPath + QDateTime::currentDateTime().toString( Cst_BackupStamp ) +
+          Cst_BackupSuffix;
 }
 
 QString Gamelist::backupFilter( const QString& aGamelistName )
@@ -392,27 +408,31 @@ Result<> Gamelist::save()
    if ( !FBackedUp ) {
       const QString backup = backupPath( FSystem.gamelistPath );
       if ( !QFile::exists( backup ) && !QFile::copy( FSystem.gamelistPath, backup ) )
-         return Error{ QStringLiteral( "Cannot back up %1 to %2" )
-                          .arg( FSystem.gamelistPath, backup ) };
+         return Error{
+            QStringLiteral( "Cannot back up %1 to %2" ).arg( FSystem.gamelistPath, backup )
+         };
       FBackedUp = true;
    }
 
    QSaveFile file( FSystem.gamelistPath );
    if ( !file.open( QIODevice::WriteOnly ) )
-      return Error{ QStringLiteral( "Cannot write %1: %2" )
-                       .arg( FSystem.gamelistPath, file.errorString() ) };
+      return Error{
+         QStringLiteral( "Cannot write %1: %2" ).arg( FSystem.gamelistPath, file.errorString() )
+      };
 
    // The whole document is re-indented; three spaces is what EmulationStation writes.
    const QByteArray content = FDocument.toByteArray( 3 );
    if ( file.write( content ) != content.size() ) {
       file.cancelWriting();
-      return Error{ QStringLiteral( "Cannot write %1: %2" )
-                       .arg( FSystem.gamelistPath, file.errorString() ) };
+      return Error{
+         QStringLiteral( "Cannot write %1: %2" ).arg( FSystem.gamelistPath, file.errorString() )
+      };
    }
 
    if ( !file.commit() )
-      return Error{ QStringLiteral( "Cannot write %1: %2" )
-                       .arg( FSystem.gamelistPath, file.errorString() ) };
+      return Error{
+         QStringLiteral( "Cannot write %1: %2" ).arg( FSystem.gamelistPath, file.errorString() )
+      };
 
    return {};
 }
@@ -464,7 +484,8 @@ Result<> Gamelist::editNames( const QVector<int>& aTargets, const NameEdit& aEdi
    QVector<int> changed;
    for ( int index : aTargets )
       if ( index >= 0 && index < FEntries.size() &&
-           applyNameEdit( FEntries.at( index ).game.name, aEdit ) != FEntries.at( index ).game.name )
+           applyNameEdit( FEntries.at( index ).game.name, aEdit ) !=
+              FEntries.at( index ).game.name )
          changed.append( index );
 
    return applyAndSave( changed, [&] {
@@ -483,8 +504,9 @@ Result<> Gamelist::applyAndSave( const QVector<int>& aTargets, const std::functi
    QVector<std::pair<int, Entry>> before;
    for ( int index : aTargets ) {
       if ( index >= 0 && index < FEntries.size() )
-         before.append( { index, { FEntries.at( index ).game,
-                                   FEntries.at( index ).node.cloneNode().toElement() } } );
+         before.append(
+            { index,
+              { FEntries.at( index ).game, FEntries.at( index ).node.cloneNode().toElement() } } );
    }
    if ( before.isEmpty() )
       return {};
@@ -584,17 +606,18 @@ QString Gamelist::freeMediaLink( int aIndex, bool aIsImage, const QString& aSuff
    const QString folder = aIsImage ? FImageFolder : FVideoFolder;
    const QString& dash = aIsImage ? FImageDash : FVideoDash;
    const QString suffix = !aSuffix.isEmpty() ? aSuffix
-                          : aIsImage ? Cst_ImageSuffixPng : Cst_VideoSuffixMp4;
+                          : aIsImage         ? Cst_ImageSuffixPng
+                                             : Cst_VideoSuffixMp4;
 
    // ES-DE has one file per stem, so a taken name is not a reason to pick another.
    if ( conventionalMedia() )
       return conventionalPath( game, aIsImage, suffix );
 
    for ( int attempt = 0;; ++attempt ) {
-      const QString stem = attempt == 0   ? game.romNameWoExt()
-                           : attempt == 1 ? game.romName()
-                                          : game.romNameWoExt() + QLatin1Char( '_' ) +
-                                               QString::number( attempt );
+      const QString stem =
+         attempt == 0   ? game.romNameWoExt()
+         : attempt == 1 ? game.romName()
+                        : game.romNameWoExt() + QLatin1Char( '_' ) + QString::number( attempt );
       const QString link = folder + stem + dash + suffix;
       const QString target = writeTarget( FRomDir, link );
 
@@ -642,9 +665,9 @@ Result<Gamelist::MediaWrite> Gamelist::applyImage( int aIndex, const QImage& aPi
       return Error{ QStringLiteral( "Cannot create %1." ).arg( QFileInfo( target ).path() ) };
 
    // The suffix would pick the format, but the staged name has a foreign one: always PNG.
-   const Result<QString> backup = stageAndSwap(
-      target, QStringLiteral( "Cannot write %1." ).arg( target ),
-      [&]( const QString& aStaged ) { return aPicture.save( aStaged, "PNG" ); } );
+   const Result<QString> backup =
+      stageAndSwap( target, QStringLiteral( "Cannot write %1." ).arg( target ),
+                    [&]( const QString& aStaged ) { return aPicture.save( aStaged, "PNG" ); } );
    if ( !backup )
       return backup;
 
@@ -653,7 +676,8 @@ Result<Gamelist::MediaWrite> Gamelist::applyImage( int aIndex, const QImage& aPi
    write.isImage = true;
    write.target = target;
    write.before = game;
-   if ( conventionalMedia() && !game.missingImage && !sameFile( game.physicalImagePath, target, FFoldsCase ) )
+   if ( conventionalMedia() && !game.missingImage &&
+        !sameFile( game.physicalImagePath, target, FFoldsCase ) )
       write.stale = game.physicalImagePath;
    write.backup = backup.value();
 
@@ -666,7 +690,8 @@ void Gamelist::restoreLink( int aIndex, bool aIsImage, const Game& aBefore )
 {
    FEntries[aIndex].game = aBefore;
    if ( !conventionalMedia() )
-      setLinkText( FEntries[aIndex].node, aIsImage, aIsImage ? aBefore.imagePath : aBefore.videoPath );
+      setLinkText( FEntries[aIndex].node, aIsImage,
+                   aIsImage ? aBefore.imagePath : aBefore.videoPath );
 }
 
 QString Gamelist::undoMedia( const MediaWrite& aWrite )
@@ -683,7 +708,8 @@ QString Gamelist::undoMedia( const MediaWrite& aWrite )
 
    const bool removed = QFile::remove( aWrite.target ) || !QFileInfo::exists( aWrite.target );
    if ( aWrite.backup.isEmpty() )
-      return removed ? QString() : QStringLiteral( "%1 could not be removed." ).arg( aWrite.target );
+      return removed ? QString()
+                     : QStringLiteral( "%1 could not be removed." ).arg( aWrite.target );
    if ( removed && QFile::rename( aWrite.backup, aWrite.target ) )
       return {};
    return QStringLiteral( "%1 could not be put back; the original is kept as %2." )
@@ -703,7 +729,8 @@ Error Gamelist::rollbackMedia( const QVector<MediaWrite>& aWrites, const QString
 
    // A pulled card fails every file: name a few, count the rest.
    const qsizetype shown = 5;
-   QString text = aCause + QStringLiteral( "\n\nThe undo failed:\n" ) + left.mid( 0, shown ).join( '\n' );
+   QString text =
+      aCause + QStringLiteral( "\n\nThe undo failed:\n" ) + left.mid( 0, shown ).join( '\n' );
    if ( left.size() > shown )
       text += QStringLiteral( "\n...and %1 more." ).arg( left.size() - shown );
    return Error{ text };
@@ -736,7 +763,8 @@ Result<> Gamelist::setImage( int aIndex, const QString& aSourcePath )
    QImage picture;
    if ( !picture.load( aSourcePath ) ) {
       return Error{
-         QStringLiteral( "%1 is not a picture this build can read." ).arg( aSourcePath ) };
+         QStringLiteral( "%1 is not a picture this build can read." ).arg( aSourcePath )
+      };
    }
 
    return setImage( aIndex, picture );
@@ -759,7 +787,8 @@ Result<int> Gamelist::setDefaultImageForMissing( const QString& aSourcePath )
    QImage picture;
    if ( !picture.load( aSourcePath ) )
       return Error{
-         QStringLiteral( "%1 is not a picture this build can read." ).arg( aSourcePath ) };
+         QStringLiteral( "%1 is not a picture this build can read." ).arg( aSourcePath )
+      };
 
    // All or nothing: half a batch of pictures with no way back is worse than none.
    QVector<MediaWrite> writes;
@@ -785,7 +814,8 @@ Result<int> Gamelist::setDefaultImageForMissing( const QString& aSourcePath )
 Result<int> Gamelist::linkMedia( const QVector<MediaLink>& aLinks )
 {
    if ( conventionalMedia() )
-      return Error{ QStringLiteral( "ES-DE finds media by the ROM's name; there is nothing to link." ) };
+      return Error{ QStringLiteral(
+         "ES-DE finds media by the ROM's name; there is nothing to link." ) };
 
    const QDir systemDir( FRomDir );
 
@@ -819,7 +849,8 @@ Result<int> Gamelist::linkMedia( const QVector<MediaLink>& aLinks )
 Result<int> Gamelist::renameMedia( const QVector<MediaRename>& aRenames )
 {
    if ( conventionalMedia() )
-      return Error{ QStringLiteral( "ES-DE finds media by the ROM's name; renaming it would lose it." ) };
+      return Error{ QStringLiteral(
+         "ES-DE finds media by the ROM's name; renaming it would lose it." ) };
 
    QVector<MediaWrite> writes;
 
@@ -828,8 +859,8 @@ Result<int> Gamelist::renameMedia( const QVector<MediaRename>& aRenames )
          continue;
 
       if ( !QFile::rename( rename.path, rename.newPath ) ) {
-         return rollbackMedia(
-            writes, QStringLiteral( "Cannot rename %1 to %2." ).arg( rename.path, rename.newPath ) );
+         return rollbackMedia( writes, QStringLiteral( "Cannot rename %1 to %2." )
+                                          .arg( rename.path, rename.newPath ) );
       }
 
       Game& game = FEntries[rename.index].game;
@@ -870,7 +901,8 @@ Result<> Gamelist::setVideo( int aIndex, const QString& aSourcePath )
    return commitMedia( { write.value() } );
 }
 
-Result<Gamelist::MediaWrite> Gamelist::applyMediaFile( int aIndex, bool aIsImage, const QString& aSourcePath,
+Result<Gamelist::MediaWrite> Gamelist::applyMediaFile( int aIndex, bool aIsImage,
+                                                       const QString& aSourcePath,
                                                        const QString& aSuffix )
 {
    Game& game = FEntries[aIndex].game;
@@ -897,9 +929,9 @@ Result<Gamelist::MediaWrite> Gamelist::applyMediaFile( int aIndex, bool aIsImage
 
    if ( source != QFileInfo( target ).canonicalFilePath() ) {
       // Copy beside the target and swap, so a failed copy cannot cost the old file.
-      const Result<QString> backup = stageAndSwap(
-         target, QStringLiteral( "Cannot copy %1 to %2." ).arg( source, target ),
-         [&]( const QString& aStaged ) { return QFile::copy( source, aStaged ); } );
+      const Result<QString> backup =
+         stageAndSwap( target, QStringLiteral( "Cannot copy %1 to %2." ).arg( source, target ),
+                       [&]( const QString& aStaged ) { return QFile::copy( source, aStaged ); } );
       if ( !backup )
          return backup;
       write.backup = backup.value();
@@ -910,7 +942,8 @@ Result<Gamelist::MediaWrite> Gamelist::applyMediaFile( int aIndex, bool aIsImage
    return write;
 }
 
-Result<MediaCopyReport> Gamelist::copyMedia( const QVector<MediaCopy>& aCopies, const MediaProgress& aProgress )
+Result<MediaCopyReport> Gamelist::copyMedia( const QVector<MediaCopy>& aCopies,
+                                             const MediaProgress& aProgress )
 {
    MediaCopyReport report;
    QVector<MediaWrite> writes;
@@ -924,7 +957,8 @@ Result<MediaCopyReport> Gamelist::copyMedia( const QVector<MediaCopy>& aCopies, 
       if ( aProgress && !aProgress( copy ) )
          return rollbackMedia( writes, QStringLiteral( "Canceled." ) );
 
-      // Games with one ES-DE media stem share the file; a second write would eat the first's backup.
+      // Games with one ES-DE media stem share the file; a second write would eat the first's
+// backup.
       const QString stemKey = fileKey( mediaStem( FEntries.at( copy.index ).game ), FFoldsCase ) +
                               ( copy.isImage ? QLatin1String( "|i" ) : QLatin1String( "|v" ) );
       if ( esde && written.contains( stemKey ) )
@@ -945,7 +979,8 @@ Result<MediaCopyReport> Gamelist::copyMedia( const QVector<MediaCopy>& aCopies, 
       } else if ( copy.isImage ) {
          QImage picture;
          if ( !picture.load( copy.source ) ) {
-            report.skipped << QStringLiteral( "%1: not a picture this build can read." ).arg( name );
+            report.skipped
+               << QStringLiteral( "%1: not a picture this build can read." ).arg( name );
             continue;
          }
          write = applyImage( copy.index, picture );
@@ -1042,7 +1077,8 @@ Result<QStringList> Gamelist::removeGame( int aIndex, bool aDeleteFiles )
    for ( const Entry& entry : FEntries )
       listedRoms << entry.game.physicalRomPath;
 
-   for ( const QString& track : exclusiveTracks( game.physicalRomPath, listedRoms, FRomDir, FFoldsCase ) ) {
+   for ( const QString& track :
+         exclusiveTracks( game.physicalRomPath, listedRoms, FRomDir, FFoldsCase ) ) {
       if ( !discardFile( track ) )
          stuck << track;
    }
@@ -1050,13 +1086,15 @@ Result<QStringList> Gamelist::removeGame( int aIndex, bool aDeleteFiles )
    if ( conventionalMedia() ) {
       // Games with one media stem (Sonic.zip, Sonic.7z) share it, so it stays while one is left.
       const QString key = fileKey( mediaStem( game ), FFoldsCase );
-      const bool shared = std::any_of( FEntries.cbegin(), FEntries.cend(), [&]( const Entry& aEntry ) {
-         return fileKey( mediaStem( aEntry.game ), FFoldsCase ) == key;
-      } );
+      const bool shared =
+         std::any_of( FEntries.cbegin(), FEntries.cend(), [&]( const Entry& aEntry ) {
+            return fileKey( mediaStem( aEntry.game ), FFoldsCase ) == key;
+         } );
       if ( !shared )
          stuck << discardEsdeMedia( FMediaDir, game, FFoldsCase );
       if ( !game.physicalRomPath.isEmpty() && QFileInfo::exists( game.physicalRomPath ) &&
-           !sharedFile( -1, game.physicalRomPath, &Game::physicalRomPath ) && !discardFile( game.physicalRomPath ) )
+           !sharedFile( -1, game.physicalRomPath, &Game::physicalRomPath ) &&
+           !discardFile( game.physicalRomPath ) )
          stuck << game.physicalRomPath;
       return stuck;
    }

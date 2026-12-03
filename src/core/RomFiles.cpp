@@ -40,7 +40,8 @@ QStringList referencedFiles( const QString& aPath )
          continue;
       }
 
-      const QRegularExpressionMatch match = ( suffix == QLatin1String( "cue" ) ? cue : gdi ).match( line );
+      const QRegularExpressionMatch match =
+         ( suffix == QLatin1String( "cue" ) ? cue : gdi ).match( line );
       if ( match.hasMatch() )
          names << ( match.captured( 1 ).isEmpty() ? match.captured( 2 ) : match.captured( 1 ) );
    }
@@ -53,7 +54,8 @@ QStringList referencedFiles( const QString& aPath )
 bool isDiscDescription( const QString& aPath )
 {
    const QString suffix = QFileInfo( aPath ).suffix().toLower();
-   return suffix == QLatin1String( "cue" ) || suffix == QLatin1String( "m3u" ) || suffix == QLatin1String( "gdi" );
+   return suffix == QLatin1String( "cue" ) || suffix == QLatin1String( "m3u" ) ||
+          suffix == QLatin1String( "gdi" );
 }
 
 // The files a description names, as physical paths. Empty for any other file.

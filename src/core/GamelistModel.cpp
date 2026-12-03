@@ -94,7 +94,7 @@ bool GamelistFilter::lessThan( const QModelIndex& aLeft, const QModelIndex& aRig
 {
    // Equal names (duplicates are common) keep gamelist order, so the list does
    // not reshuffle itself between refreshes.
-   const int order = QString::compare( aLeft.data().toString(), aRight.data().toString(),
-                                       sortCaseSensitivity() );
+   const int order =
+      QString::compare( aLeft.data().toString(), aRight.data().toString(), sortCaseSensitivity() );
    return order != 0 ? order < 0 : aLeft.row() < aRight.row();
 }

@@ -33,16 +33,18 @@ QVariantList FileBrowserController::roots() const
 
    // "self" is a link to the internal storage.
    const QDir storage( FStorageDir );
-   for ( const QString& name : storage.entryList( QDir::Dirs | QDir::NoDotAndDotDot, QDir::IgnoreCase ) )
+   for ( const QString& name :
+         storage.entryList( QDir::Dirs | QDir::NoDotAndDotDot, QDir::IgnoreCase ) )
       if ( name != QLatin1String( "emulated" ) && name != QLatin1String( "self" ) )
          result.append( entry( name, storage.filePath( name ) ) );
 
    if ( FVolumeSource )
       for ( const QString& volume : FVolumeSource() ) {
          const QString path = QDir::cleanPath( volume );
-         const bool known = std::any_of( result.cbegin(), result.cend(), [&]( const QVariant& aRoot ) {
-            return aRoot.toMap().value( QStringLiteral( "path" ) ) == path;
-         } );
+         const bool known =
+            std::any_of( result.cbegin(), result.cend(), [&]( const QVariant& aRoot ) {
+               return aRoot.toMap().value( QStringLiteral( "path" ) ) == path;
+            } );
          if ( !known && QDir( path ).exists() )
             result.append( entry( QFileInfo( path ).fileName(), path ) );
       }
@@ -71,7 +73,8 @@ void FileBrowserController::open( const QString& aPath )
          FEntries.append( entry( name, dir.filePath( name ) ) );
 
       if ( !FSuffixes.isEmpty() )
-         for ( const QFileInfo& file : dir.entryInfoList( QDir::Files | QDir::Hidden, QDir::IgnoreCase ) )
+         for ( const QFileInfo& file :
+               dir.entryInfoList( QDir::Files | QDir::Hidden, QDir::IgnoreCase ) )
             if ( FSuffixes.contains( file.suffix().toLower() ) )
                FEntries.append( entry( file.fileName(), file.filePath(), false ) );
    }

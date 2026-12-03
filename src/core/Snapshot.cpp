@@ -26,7 +26,8 @@ const QString Cst_KeyMd5 = QStringLiteral( "md5" );
 
 QString baseDirOf( const SystemEntry& aSystem, SnapshotFile::Kind aKind )
 {
-   return aKind != SnapshotFile::Rom && !aSystem.mediaDir.isEmpty() ? aSystem.mediaDir : romDirOf( aSystem );
+   return aKind != SnapshotFile::Rom && !aSystem.mediaDir.isEmpty() ? aSystem.mediaDir
+                                                                    : romDirOf( aSystem );
 }
 
 }  // namespace
@@ -104,7 +105,8 @@ Result<SystemSnapshot> buildSnapshot( const SystemEntry& aSystem, bool aHashRoms
       const QString relative = QDir( baseDirOf( aSystem, aKind ) ).relativeFilePath( aPhysical );
       const bool hash = aKind != SnapshotFile::Rom || aHashRoms;
       snapshot.files.append(
-         { aKind, relative, info.size(), hash ? fileHash( aPhysical, QCryptographicHash::Md5 ) : QString() } );
+         { aKind, relative, info.size(),
+           hash ? fileHash( aPhysical, QCryptographicHash::Md5 ) : QString() } );
    };
 
    for ( int i = 0; i < list.count(); ++i ) {

@@ -19,15 +19,17 @@ Frm_AddRoms::Frm_AddRoms( QWidget* aParent ) : QDialog( aParent )
 
    QDialogButtonBox* buttons =
       new QDialogButtonBox( QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this );
-   QPushButton* browse = buttons->addButton( QStringLiteral( "Browse..." ), QDialogButtonBox::ActionRole );
+   QPushButton* browse =
+      buttons->addButton( QStringLiteral( "Browse..." ), QDialogButtonBox::ActionRole );
    connect( browse, &QPushButton::clicked, this, &Frm_AddRoms::browse );
    connect( buttons, &QDialogButtonBox::accepted, this, &QDialog::accept );
    connect( buttons, &QDialogButtonBox::rejected, this, &QDialog::reject );
 
    QVBoxLayout* layout = new QVBoxLayout( this );
-   layout->addWidget( new QLabel( QStringLiteral( "Files and folder ROMs in the system folder that are not in "
-                                                  "the gamelist. Untick what you do not want." ),
-                                  this ) );
+   layout->addWidget(
+      new QLabel( QStringLiteral( "Files and folder ROMs in the system folder that are not in "
+                                  "the gamelist. Untick what you do not want." ),
+                  this ) );
    layout->addWidget( Lst_Roms, 1 );
    layout->addWidget( buttons );
 }
@@ -70,8 +72,9 @@ void Frm_AddRoms::browse()
 
    for ( const QString& file : files ) {
       if ( QDir( FSystemDir ).relativeFilePath( file ).startsWith( QLatin1String( ".." ) ) ) {
-         QMessageBox::warning( this, QStringLiteral( "GameList Editor Qt" ),
-                               QStringLiteral( "%1 is not inside the system folder." ).arg( file ) );
+         QMessageBox::warning(
+            this, QStringLiteral( "GameList Editor Qt" ),
+            QStringLiteral( "%1 is not inside the system folder." ).arg( file ) );
          continue;
       }
       addRom( file );
