@@ -17,3 +17,11 @@ tcc_private/
 .envrc
 .envtc
 licenses/
+
+# Python venv created in the repo root (tooling, e.g. lizard)
+/bin/
+/lib/
+/lib64
+/pyvenv.cfg
+__pycache__/
+
