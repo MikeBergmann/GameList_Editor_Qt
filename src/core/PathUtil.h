@@ -29,8 +29,12 @@ bool sameFile( const QString& aA, const QString& aB, bool aFoldsCase );
 // another name is missed. Upgrade: compare file identity per entry.
 bool sameFileOnDisk( const QString& aA, const QString& aB, bool aFoldsCase );
 
-// Whether aPath lies under aDir. Compared by path text: symlinks are not resolved.
+// Whether aPath is aDir or lies under it. Compared by path text: symlinks are not resolved.
 bool isInsideDir( const QString& aDir, const QString& aPath );
+
+// Whether aName is exactly one path segment on every platform: appended to a base it cannot
+// climb out, become absolute or name a device. For a name that is turned into a new folder.
+bool isSafeFolderName( const QString& aName );
 
 // Whether both paths exist and are the same file or folder, symlinks resolved.
 bool sameLocation( const QString& aA, const QString& aB );

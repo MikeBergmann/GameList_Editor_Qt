@@ -69,6 +69,22 @@ TEST( PathUtil, IsInsideDirIsTrueForDescendantsOnly )
       isInsideDir( QStringLiteral( "/roms/pcenginecd" ), QStringLiteral( "/roms/Game.cue" ) ) );
    EXPECT_FALSE( isInsideDir( QStringLiteral( "/roms/pcenginecd" ),
                               QStringLiteral( "/roms/pcenginecd2/Game.cue" ) ) );
+   EXPECT_FALSE(
+      isInsideDir( QStringLiteral( "/roms/pcenginecd" ), QStringLiteral( "/roms/pcenginecd/.." ) ) )
+      << "the parent";
+}
+
+TEST( PathUtil, IsSafeFolderNameAcceptsExactlyOneSegment )
+{
+   for ( const char* name :
+         { "snes", "mame-2003", "my games", ".hidden", "a.b", "com", "console", "nulls" } )
+      EXPECT_TRUE( isSafeFolderName( QString::fromLatin1( name ) ) ) << name;
+
+   for ( const char* name :
+         { "",     ".",    "..",    "...", ".. ", " ",    "x.",  "x ",  "../x", "x/..",    "a/b",
+           "/abs", "a\\b", "\\abs", "C:",  "C:x", "C:/x", "CON", "nul", "Com1", "lpt9.txt" } )
+      EXPECT_FALSE( isSafeFolderName( QString::fromLatin1( name ) ) ) << name;
+   EXPECT_FALSE( isSafeFolderName( QStringLiteral( "a" ) + QChar( 0 ) + QStringLiteral( "b" ) ) );
 }
 
 TEST( PathUtil, SameLocationSeesThroughSpellingAndIsFalseForAPathThatIsNotThere )

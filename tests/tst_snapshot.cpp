@@ -75,6 +75,19 @@ TEST( Snapshot, RejectsGarbage )
    EXPECT_FALSE( SystemSnapshot::fromJson( "not json" ) );
    EXPECT_FALSE( SystemSnapshot::fromJson( "{}" ) );
    EXPECT_FALSE( SystemSnapshot::fromJson( R"({"gamelist":"","files":[{"kind":9,"path":"a"}]})" ) );
+   EXPECT_FALSE( SystemSnapshot::fromJson(
+      R"({"folder":"../../.config/autostart","gamelist":"","files":[]})" ) );
+}
+
+TEST( Snapshot, AnOutOfRangeKindBecomesOther )
+{
+   for ( const char* kind : { "-1", "9999" } ) {
+      const QByteArray json =
+         QByteArray( R"({"folder":"x","kind":)" ) + kind + R"(,"gamelist":"","files":[]})";
+      const Result<SystemSnapshot> parsed = SystemSnapshot::fromJson( json );
+      ASSERT_TRUE( parsed ) << kind;
+      EXPECT_EQ( parsed.value().kind, skOther ) << kind;
+   }
 }
 
 }  // namespace

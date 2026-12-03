@@ -383,6 +383,12 @@ SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress,
    };
 
    const QString name = aPair.source.folderName;
+   if ( !aPair.targetExists && !isSafeFolderName( name ) ) {
+      plan.problems << QStringLiteral( "%1: cannot be created on the target, the name is a path or "
+                                       "not a valid folder name on every system." )
+                          .arg( name );
+      return plan;
+   }
    if ( sameLocation( aPair.source.gamelistPath, aPair.target.gamelistPath ) ) {
       plan.problems << QStringLiteral( "%1: the target is the master's own gamelist." ).arg( name );
       return plan;

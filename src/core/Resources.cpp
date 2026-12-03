@@ -105,7 +105,7 @@ static_assert( systemsInOrder(), "rows must follow the SystemKind enum order" );
 
 const SystemInfo& systemInfo( SystemKind aKind )
 {
-   return Cst_Systems[aKind];
+   return Cst_Systems[systemKindFromIndex( aKind )];
 }
 
 // clang-format off
@@ -171,6 +171,11 @@ SystemKind systemKindFromFolder( const QString& aFolderName )
    }
 
    return skOther;
+}
+
+SystemKind systemKindFromIndex( int aValue )
+{
+   return aValue >= 0 && aValue < skCount ? static_cast<SystemKind>( aValue ) : skOther;
 }
 
 CountryName countryFromShortName( const QString& aShortName )

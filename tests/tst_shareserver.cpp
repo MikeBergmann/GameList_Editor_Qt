@@ -7,7 +7,9 @@
 
 #include <gtest/gtest.h>
 
+#include <QDir>
 #include <QEventLoop>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -15,6 +17,7 @@
 #include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QTemporaryDir>
 #include <QTimer>
 #include <QUdpSocket>
 
@@ -128,6 +131,46 @@ TEST( ShareServer, NeverTakesAPathAndRefusesWhatIsNotListed )
    EXPECT_EQ( share.get( "/systems/0/files/../../gamelist.xml" ).status, 404 );
    EXPECT_EQ( share.get( "/systems/7/snapshot" ).status, 404 );
    EXPECT_EQ( share.get( "/elsewhere" ).status, 404 );
+}
+
+// A sender names the folder the receiver will create, so a hostile name must never become a path.
+TEST( ShareServer, AReceiverRefusesASystemFolderThatClimbsOutOfItsLibrary )
+{
+   QTemporaryDir parent;
+   const QString targetRoot = parent.filePath( QStringLiteral( "library" ) );
+   ASSERT_TRUE( QDir().mkpath( targetRoot ) );
+
+   Fixture fixture;
+   SystemEntry hostile = fixture.snes;
+   hostile.folderName = QStringLiteral( "../escape" );
+   ShareServer server( { hostile } );
+   const Result<quint16> started = server.start( QHostAddress::LocalHost );
+   ASSERT_TRUE( started ) << started.error().toStdString();
+
+   const ShareClient client( QStringLiteral( "127.0.0.1" ), started.value(), server.pairingCode() );
+   const RemotePlan remote =
+      planRemote( client, targetRoot, []( const QString& ) { return true; } );
+
+   EXPECT_FALSE( remote.error.isEmpty() );
+   EXPECT_TRUE( remote.plan.systems.isEmpty() );
+   EXPECT_FALSE( QFileInfo::exists( parent.filePath( QStringLiteral( "escape" ) ) ) );
+   EXPECT_TRUE( QDir( targetRoot ).isEmpty() ) << "nothing may be created in the library either";
+}
+
+TEST( ShareServer, AReceiverTreatsAnUnknownKindAsOther )
+{
+   Fixture fixture;
+   SystemEntry odd = fixture.snes;
+   odd.kind = skCount;  // one past the table
+   ShareServer server( { odd } );
+   const Result<quint16> started = server.start( QHostAddress::LocalHost );
+   ASSERT_TRUE( started ) << started.error().toStdString();
+
+   const ShareClient client( QStringLiteral( "127.0.0.1" ), started.value(), server.pairingCode() );
+   const auto systems = client.systems();
+   ASSERT_TRUE( systems ) << systems.error().toStdString();
+   ASSERT_EQ( systems.value().size(), 1 );
+   EXPECT_EQ( systems.value().first().kind, skOther );
 }
 
 TEST( ShareServer, IsReadOnly )
