@@ -68,8 +68,16 @@ AllowShortLoopsOnASingleLine: false
 AllowShortBlocksOnASingleLine: Empty
 InsertBraces: false
 
-PackConstructorInitializers: CurrentLine
+# `X( p ) : Base( p ) {}` stays on one line; a long list wraps packed, indented 3.
+PackConstructorInitializers: BinPack
 BreakConstructorInitializers: BeforeColon
+ConstructorInitializerIndentWidth: 3
+
+# `template <typename T>` on its own line. Old option name, so clang-format 18 reads it too.
+AlwaysBreakTemplateDeclarations: Yes
+
+# Long literals (XML snippets in tests) are split by hand, never mid-tag.
+BreakStringLiterals: false
 
 # Own header first, then Qt, then everything else - each block kept as written.
 IncludeBlocks: Preserve
