@@ -25,7 +25,6 @@ struct ScrapeRequest
 
    QString ssLogin;
    QString ssPassword;
-
 };
 
 // A downloadable media entry.
@@ -67,7 +66,7 @@ struct ScrapeCandidate
 
 // Needs no network. An Error when the XML is invalid or holds no <jeu>.
 Result<ScrapedInfo> parseScrapeResponse( const QByteArray& aXml, const QSet<QString>& aMediaTypes,
-                                        bool aWantVideo, LangName aLanguage );
+                                         bool aWantVideo, LangName aLanguage );
 
 // Needs no network. An Error when the XML is invalid; an empty list when nothing matched.
 Result<QVector<ScrapeCandidate>> parseSearchResponse( const QByteArray& aXml, LangName aLanguage );
@@ -96,7 +95,6 @@ class Scraper : public QObject
 public:
    explicit Scraper( QObject* aParent = nullptr );
 
-
    // The video is offered apart from the pictures, hence aWantVideo.
    void requestGame( const ScrapeRequest& aRequest, const QSet<QString>& aMediaTypes,
                      bool aWantVideo, LangName aLanguage );
@@ -108,7 +106,6 @@ public:
    // At most aMaxThreads at a time; the server states that limit. mediaReady fires
    // per picture, mediaFinished once at the end.
    void requestMedia( const QVector<MediaInfo>& aMedia, int aMaxThreads = 1 );
-
 
    // Written atomically; answers with fileSaved or fileSaveFailed.
    void downloadToFile( const QString& aUrl, const QString& aDestPath );

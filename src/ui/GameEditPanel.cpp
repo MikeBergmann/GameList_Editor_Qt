@@ -29,8 +29,7 @@ constexpr int Cst_ImageTab = 0;
 constexpr int Cst_VideoTab = 1;
 
 // The bundled generic picture.
-const QString Cst_DefaultPicture =
-   Cst_DefaultPicsFolderPath + Cst_DefaultImageName;
+const QString Cst_DefaultPicture = Cst_DefaultPicsFolderPath + Cst_DefaultImageName;
 
 // A No/Yes combo. -1 is "no answer", which is what several selected games show and
 // what the batch save reads as "leave it".
@@ -201,12 +200,10 @@ void GameEditPanel::buildLayout()
 
    Btn_ChangeImage =
       button( "Btn_ChangeImage", QStringLiteral( "Change Picture" ), &GameEditPanel::chooseImage );
-   Btn_SetDefaultPicture =
-      button( "Btn_SetDefaultPicture", QStringLiteral( "Picture to default" ),
-              &GameEditPanel::setDefaultPicture );
-   Btn_ChangeAll =
-      button( "Btn_ChangeAll", QStringLiteral( "All missing to default" ),
-              &GameEditPanel::setDefaultPictureForAll );
+   Btn_SetDefaultPicture = button( "Btn_SetDefaultPicture", QStringLiteral( "Picture to default" ),
+                                   &GameEditPanel::setDefaultPicture );
+   Btn_ChangeAll = button( "Btn_ChangeAll", QStringLiteral( "All missing to default" ),
+                           &GameEditPanel::setDefaultPictureForAll );
    Btn_ChangeAll->setToolTip( QStringLiteral( "Change all missing pictures to default" ) );
    Btn_ChangeVideo =
       button( "Btn_ChangeVideo", QStringLiteral( "Change Video" ), &GameEditPanel::chooseVideo );
@@ -261,12 +258,12 @@ void GameEditPanel::buildLayout()
 
    // Tab follows creation order by default, which is not screen order.
    const QList<QWidget*> tabOrder = {
-      Edt_Name, Edt_RomPath, Edt_ReleaseDate, Edt_Genre, Edt_Region, Edt_NbPlayers, Edt_Rating,
-      Edt_Developer, Edt_Publisher, Cbx_KidGame, Cbx_Hidden, Cbx_Favorite,
-      Tbs_Media, Btn_PlayVideo, mute,
-      Btn_ChangeImage, Btn_RemovePicture, Btn_ChangeVideo, Btn_RemoveVideo,
-      Btn_SetDefaultPicture, Btn_ChangeAll,
-      Mmo_Description, Btn_MoreInfos, Btn_DeleteGame, Btn_SaveChanges };
+      Edt_Name,        Edt_RomPath,       Edt_ReleaseDate, Edt_Genre,       Edt_Region,
+      Edt_NbPlayers,   Edt_Rating,        Edt_Developer,   Edt_Publisher,   Cbx_KidGame,
+      Cbx_Hidden,      Cbx_Favorite,      Tbs_Media,       Btn_PlayVideo,   mute,
+      Btn_ChangeImage, Btn_RemovePicture, Btn_ChangeVideo, Btn_RemoveVideo, Btn_SetDefaultPicture,
+      Btn_ChangeAll,   Mmo_Description,   Btn_MoreInfos,   Btn_DeleteGame,  Btn_SaveChanges
+   };
    for ( qsizetype i = 1; i < tabOrder.size(); ++i )
       setTabOrder( tabOrder[i - 1], tabOrder[i] );
 }
@@ -537,12 +534,14 @@ void GameEditPanel::deleteGame()
                                        "(deleted where there is no trash), unless another game "
                                        "uses them." )
                           .arg( FGamelist->at( index ).name,
-                                FGamelist->conventionalMedia() ? QStringLiteral( "all its media" )
-                                                               : QStringLiteral( "picture and video" ) ),
+                                FGamelist->conventionalMedia()
+                                   ? QStringLiteral( "all its media" )
+                                   : QStringLiteral( "picture and video" ) ),
                        QMessageBox::NoButton, this );
-      QPushButton* entryOnly = box.addButton( QStringLiteral( "Remove entry only" ), QMessageBox::ActionRole );
-      QPushButton* withFiles =
-         box.addButton( QStringLiteral( "Remove entry and delete files" ), QMessageBox::ActionRole );
+      QPushButton* entryOnly =
+         box.addButton( QStringLiteral( "Remove entry only" ), QMessageBox::ActionRole );
+      QPushButton* withFiles = box.addButton( QStringLiteral( "Remove entry and delete files" ),
+                                              QMessageBox::ActionRole );
       // Same role for all three: Qt then keeps this order, Cancel last, on every platform.
       QPushButton* cancel = box.addButton( QStringLiteral( "Cancel" ), QMessageBox::ActionRole );
       box.setDefaultButton( entryOnly );

@@ -246,8 +246,9 @@ void writeLaunchBoxCache( const Panel& aPanel, const QByteArray& aMetadata )
 {
    for ( const char* name : { "Metadata.xml", "Files.xml", "Mame.xml" } )
       writeFile( aPanel.fixture.path( "launchbox/" ) + QLatin1String( name ),
-                 QLatin1String( name ) == QLatin1String( "Metadata.xml" ) ? aMetadata
-                                                                           : QByteArray( "<LaunchBox/>" ) );
+                 QLatin1String( name ) == QLatin1String( "Metadata.xml" )
+                    ? aMetadata
+                    : QByteArray( "<LaunchBox/>" ) );
 }
 
 void waitUntilEnabled( const QWidget& aWidget )
@@ -275,7 +276,8 @@ TEST( ScrapePanel, LaunchBoxSourceDisablesWhatItCannotDoAndIsRemembered )
    ASSERT_TRUE( panel.check( "Chk_ManualCRC" )->isEnabled() );
 
    panel.combo( "Cbo_Source" )->setCurrentIndex( 1 );
-   for ( const char* name : { "Chk_Mix1", "Chk_Mix2", "Chk_ArcadeBox", "Chk_Video", "Chk_ManualCRC" } )
+   for ( const char* name :
+         { "Chk_Mix1", "Chk_Mix2", "Chk_ArcadeBox", "Chk_Video", "Chk_ManualCRC" } )
       EXPECT_FALSE( panel.check( name )->isEnabled() ) << name;
    EXPECT_TRUE( panel.check( "Chk_Box2D" )->isEnabled() );
    EXPECT_FALSE( panel.button( "Btn_RefreshLaunchBox" )->isHidden() );
@@ -283,7 +285,8 @@ TEST( ScrapePanel, LaunchBoxSourceDisablesWhatItCannotDoAndIsRemembered )
    {
       ScrapePanel second;
       second.activate();
-      EXPECT_EQ( second.findChild<QComboBox*>( QStringLiteral( "Cbo_Source" ) )->currentIndex(), 1 );
+      EXPECT_EQ( second.findChild<QComboBox*>( QStringLiteral( "Cbo_Source" ) )->currentIndex(),
+                 1 );
    }
 
    panel.combo( "Cbo_Source" )->setCurrentIndex( 0 );
@@ -304,7 +307,8 @@ TEST( ScrapePanel, LaunchBoxScrapeIndexesOnceAndFillsTheFields )
 
    EXPECT_EQ( panel.edit( "Edt_ScrapeName" )->text(), QStringLiteral( "Sonic the Hedgehog" ) );
    EXPECT_EQ( panel.edit( "Edt_ScrapeGenre" )->text(), QStringLiteral( "Platform - Action" ) );
-   EXPECT_EQ( panel.panel.findChild<QPlainTextEdit*>( QStringLiteral( "Mmo_ScrapeDescription" ) )->toPlainText(),
+   EXPECT_EQ( panel.panel.findChild<QPlainTextEdit*>( QStringLiteral( "Mmo_ScrapeDescription" ) )
+                 ->toPlainText(),
               QStringLiteral( "From LaunchBox." ) );
    EXPECT_TRUE( panel.button( "Btn_ScrapeSave" )->isEnabled() );
 
@@ -371,7 +375,8 @@ TEST( ScrapePanel, LaunchBoxGameNotFoundOffersSimilarGamesToPick )
    waitUntilEnabled( panel.panel );
 
    EXPECT_EQ( offered, 1 );
-   EXPECT_EQ( panel.edit( "Edt_ScrapeName" )->text(), QStringLiteral( "Sonic the Hedgehog Spinball" ) );
+   EXPECT_EQ( panel.edit( "Edt_ScrapeName" )->text(),
+              QStringLiteral( "Sonic the Hedgehog Spinball" ) );
 }
 
 TEST( ScrapePanel, ScreenScraperSearchOffersCandidatesAndFillsTheFieldsFromTheChosenOne )
@@ -385,8 +390,8 @@ TEST( ScrapePanel, ScreenScraperSearchOffersCandidatesAndFillsTheFieldsFromTheCh
    const auto candidate = []( const char* aName ) {
       ScrapeCandidate result;
       result.name = QString::fromLatin1( aName );
-      result.xml = QByteArrayLiteral( "<Data><jeu id=\"1\"><noms><nom region=\"wor\">" ) +
-                   aName + QByteArrayLiteral( "</nom></noms></jeu></Data>" );
+      result.xml = QByteArrayLiteral( "<Data><jeu id=\"1\"><noms><nom region=\"wor\">" ) + aName +
+                   QByteArrayLiteral( "</nom></noms></jeu></Data>" );
       return result;
    };
 
@@ -406,9 +411,11 @@ TEST( ScrapePanel, ScreenScraperSearchOffersCandidatesAndFillsTheFieldsFromTheCh
    // Without credentials the search fails at once and raises a blocking dialog; mute that
    // reply, then answer as the server would.
    panel.panel.scraper().blockSignals( true );
-   QMetaObject::invokeMethod( &panel.panel, "searchScreenScraper", Q_ARG( QString, QStringLiteral( "Sonic" ) ) );
+   QMetaObject::invokeMethod( &panel.panel, "searchScreenScraper",
+                              Q_ARG( QString, QStringLiteral( "Sonic" ) ) );
    panel.panel.scraper().blockSignals( false );
-   emit panel.panel.scraper().searchReady( { candidate( "Sonic Ball" ), candidate( "Sonic Ball 2" ) } );
+   emit panel.panel.scraper().searchReady(
+      { candidate( "Sonic Ball" ), candidate( "Sonic Ball 2" ) } );
 
    EXPECT_EQ( offered, 2 );
    EXPECT_EQ( panel.edit( "Edt_ScrapeName" )->text(), QStringLiteral( "Sonic Ball 2" ) );

@@ -18,7 +18,8 @@ namespace {
 // folder's parent is where portable and Android installs keep both.
 QString expandEsdePath( QString aPath, const QString& aAppData )
 {
-   aPath.replace( QLatin1String( "%ESPATH%" ), QDir::cleanPath( aAppData + QLatin1String( "/.." ) ) );
+   aPath.replace( QLatin1String( "%ESPATH%" ),
+                  QDir::cleanPath( aAppData + QLatin1String( "/.." ) ) );
    if ( aPath == QLatin1String( "~" ) || aPath.startsWith( QLatin1String( "~/" ) ) )
       aPath.replace( 0, 1, QDir::homePath() );
    return QDir::cleanPath( aPath );
@@ -33,7 +34,8 @@ QString esdeSetting( const QString& aAppData, const char* aName )
         !settings.setContent( wrapInRoot( file.readAll(), QLatin1StringView( "settings" ) ) ) )
       return {};
 
-   for ( QDomElement node = settings.documentElement().firstChildElement( QStringLiteral( "string" ) );
+   for ( QDomElement node =
+            settings.documentElement().firstChildElement( QStringLiteral( "string" ) );
          !node.isNull(); node = node.nextSiblingElement( QStringLiteral( "string" ) ) ) {
       if ( node.attribute( QStringLiteral( "name" ) ) == QLatin1String( aName ) )
          return node.attribute( QStringLiteral( "value" ) );
@@ -86,7 +88,8 @@ RootLayout rootLayout( const QString& aRootPath )
    return layout;
 }
 
-SystemEntry entryIn( const RootLayout& aLayout, const QString& aFolder, const QString& aGamelistPath )
+SystemEntry entryIn( const RootLayout& aLayout, const QString& aFolder,
+                     const QString& aGamelistPath )
 {
    return { aFolder, systemKindFromFolder( aFolder ), aGamelistPath,
             aLayout.esde ? aLayout.romRoot + QLatin1Char( '/' ) + aFolder : QString(),
@@ -102,11 +105,12 @@ QVector<SystemEntry> scanSystems( const QString& aRootPath )
 
    // Folders by attribute, not by a '*.*' name filter, which needs a literal dot and
    // so would miss folder names like "snes". Hidden folders are left out.
-   const QStringList folders = layout.lists.entryList( QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name );
+   const QStringList folders =
+      layout.lists.entryList( QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name );
 
    for ( const QString& folder : folders ) {
-      const QString gamelist = resolvePath(
-         layout.lists.filePath( folder + QLatin1Char( '/' ) + Cst_GameListFileName ) );
+      const QString gamelist =
+         resolvePath( layout.lists.filePath( folder + QLatin1Char( '/' ) + Cst_GameListFileName ) );
       if ( !QFileInfo::exists( gamelist ) )
          continue;
 
@@ -120,8 +124,7 @@ SystemEntry systemAt( const QString& aRootPath, const QString& aFolderName )
 {
    const RootLayout layout = rootLayout( aRootPath );
    const QString folder = resolvePath( layout.lists.filePath( aFolderName ) );
-   return entryIn( layout, aFolderName,
-                   folder + QLatin1Char( '/' ) + Cst_GameListFileName );
+   return entryIn( layout, aFolderName, folder + QLatin1Char( '/' ) + Cst_GameListFileName );
 }
 
 QString romDirOf( const SystemEntry& aSystem )
@@ -178,9 +181,10 @@ QVector<SystemKindChoice> systemKindChoices()
                         static_cast<SystemKind>( kind ) } );
    }
 
-   std::sort( choices.begin(), choices.end(), []( const SystemKindChoice& a, const SystemKindChoice& b ) {
-      return a.label.compare( b.label, Qt::CaseInsensitive ) < 0;
-   } );
+   std::sort( choices.begin(), choices.end(),
+              []( const SystemKindChoice& a, const SystemKindChoice& b ) {
+                 return a.label.compare( b.label, Qt::CaseInsensitive ) < 0;
+              } );
    return choices;
 }
 

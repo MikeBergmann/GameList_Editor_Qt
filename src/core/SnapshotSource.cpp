@@ -11,12 +11,14 @@ namespace {
 bool isDiscDescription( const QString& aPath )
 {
    const QString suffix = QFileInfo( aPath ).suffix().toLower();
-   return suffix == QLatin1String( "cue" ) || suffix == QLatin1String( "m3u" ) || suffix == QLatin1String( "gdi" );
+   return suffix == QLatin1String( "cue" ) || suffix == QLatin1String( "m3u" ) ||
+          suffix == QLatin1String( "gdi" );
 }
 
 }  // namespace
 
-Result<std::shared_ptr<SnapshotSource>> SnapshotSource::open( const SystemSnapshot& aSnapshot, const Fetcher& aFetch )
+Result<std::shared_ptr<SnapshotSource>> SnapshotSource::open( const SystemSnapshot& aSnapshot,
+                                                              const Fetcher& aFetch )
 {
    std::shared_ptr<SnapshotSource> source( new SnapshotSource );
    if ( !source->FDir.isValid() )
@@ -87,8 +89,8 @@ Result<QString> SnapshotSource::materialize( const QString& aPath )
       return FFetched.value( key );
 
    // A folder per download keeps the file name, which the progress text shows.
-   const QString destination =
-      FDir.filePath( QStringLiteral( "fetch/%1/%2" ).arg( index ).arg( QFileInfo( aPath ).fileName() ) );
+   const QString destination = FDir.filePath(
+      QStringLiteral( "fetch/%1/%2" ).arg( index ).arg( QFileInfo( aPath ).fileName() ) );
    if ( !QDir().mkpath( QFileInfo( destination ).path() ) )
       return Error{ QStringLiteral( "Cannot make a temporary folder." ) };
 

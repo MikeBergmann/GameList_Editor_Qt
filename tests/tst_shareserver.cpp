@@ -29,13 +29,14 @@ struct Answer
 };
 
 // The server lives on this thread, so the client runs on the event loop beside it.
-Answer request( const ShareServer& aServer, quint16 aPort, const QString& aPath, const QByteArray& aCode,
-                const QByteArray& aMethod = "GET" )
+Answer request( const ShareServer& aServer, quint16 aPort, const QString& aPath,
+                const QByteArray& aCode, const QByteArray& aMethod = "GET" )
 {
    Q_UNUSED( aServer )
    QNetworkAccessManager manager;
    manager.setProxy( QNetworkProxy::NoProxy );
-   QNetworkRequest req( QUrl( QStringLiteral( "http://127.0.0.1:%1%2" ).arg( aPort ).arg( aPath ) ) );
+   QNetworkRequest req(
+      QUrl( QStringLiteral( "http://127.0.0.1:%1%2" ).arg( aPort ).arg( aPath ) ) );
    if ( !aCode.isEmpty() )
       req.setRawHeader( "Authorization", "Bearer " + aCode );
 
@@ -65,7 +66,10 @@ struct Share
       port = started ? started.value() : 0;
    }
 
-   Answer get( const QString& aPath ) { return request( server, port, aPath, server.pairingCode().toLatin1() ); }
+   Answer get( const QString& aPath )
+   {
+      return request( server, port, aPath, server.pairingCode().toLatin1() );
+   }
 };
 
 TEST( ShareServer, AnswersOnlyWithTheRightPairingCode )
@@ -103,7 +107,8 @@ TEST( ShareServer, ServesBigFilesInFull )
    const QByteArray big( 3 * 1024 * 1024 + 17, 'x' );
    writeFile( share.fixture.path( "snes/Sonic.zip" ), big );
 
-   const Result<SystemSnapshot> snapshot = SystemSnapshot::fromJson( share.get( "/systems/0/snapshot" ).body );
+   const Result<SystemSnapshot> snapshot =
+      SystemSnapshot::fromJson( share.get( "/systems/0/snapshot" ).body );
    ASSERT_TRUE( snapshot );
    int index = -1;
    for ( int i = 0; i < snapshot.value().files.size(); ++i ) {
@@ -128,9 +133,13 @@ TEST( ShareServer, NeverTakesAPathAndRefusesWhatIsNotListed )
 TEST( ShareServer, IsReadOnly )
 {
    Share share;
-   EXPECT_EQ( request( share.server, share.port, "/systems", share.server.pairingCode().toLatin1(), "POST" ).status,
+   EXPECT_EQ( request( share.server, share.port, "/systems", share.server.pairingCode().toLatin1(),
+                       "POST" )
+                 .status,
               405 );
-   EXPECT_EQ( request( share.server, share.port, "/systems/0/files/0", share.server.pairingCode().toLatin1(), "DELETE" ).status,
+   EXPECT_EQ( request( share.server, share.port, "/systems/0/files/0",
+                       share.server.pairingCode().toLatin1(), "DELETE" )
+                 .status,
               405 );
 }
 
@@ -142,7 +151,8 @@ TEST( ShareServer, AFileRewrittenSinceTheSnapshotIsRefused )
 
    bool conflict = false;
    for ( int i = 0; i < 5; ++i )
-      conflict = conflict || share.get( QStringLiteral( "/systems/0/files/%1" ).arg( i ) ).status == 409;
+      conflict =
+         conflict || share.get( QStringLiteral( "/systems/0/files/%1" ).arg( i ) ).status == 409;
    EXPECT_TRUE( conflict );
 }
 
@@ -180,7 +190,8 @@ QByteArray readAll( const QString& aPath )
 TEST( ShareClient, ListsSystemsAndReadsASnapshotWithTheCode )
 {
    Share share;
-   const ShareClient client( QStringLiteral( "127.0.0.1" ), share.port, share.server.pairingCode() );
+   const ShareClient client( QStringLiteral( "127.0.0.1" ), share.port,
+                             share.server.pairingCode() );
 
    const Result<QVector<ShareClient::RemoteSystem>> systems = client.systems();
    ASSERT_TRUE( systems ) << systems.error().toStdString();
@@ -196,7 +207,8 @@ TEST( ShareClient, ReportsAWrongCodeAndAnUnreachableHost )
 {
    Share share;
    const Result<QVector<ShareClient::RemoteSystem>> refused =
-      ShareClient( QStringLiteral( "127.0.0.1" ), share.port, QStringLiteral( "WRONGCOD" ) ).systems();
+      ShareClient( QStringLiteral( "127.0.0.1" ), share.port, QStringLiteral( "WRONGCOD" ) )
+         .systems();
    ASSERT_FALSE( refused );
    EXPECT_NE( refused.error().indexOf( QStringLiteral( "pairing code" ) ), -1 );
 
@@ -208,7 +220,8 @@ TEST( ShareClient, ReportsAWrongCodeAndAnUnreachableHost )
 TEST( ShareClient, ADownloadWithTheWrongSizeLeavesNoFile )
 {
    Share share;
-   const ShareClient client( QStringLiteral( "127.0.0.1" ), share.port, share.server.pairingCode() );
+   const ShareClient client( QStringLiteral( "127.0.0.1" ), share.port,
+                             share.server.pairingCode() );
    const Result<SystemSnapshot> snapshot = client.snapshot( 0 );
    ASSERT_TRUE( snapshot );
 
@@ -228,7 +241,8 @@ TEST( ShareClient, ASyncOverTheNetworkPutsTheMastersGamesRomsAndMediaOnTheTarget
    const SystemEntry target = systemAt( targetRoot.path(), QStringLiteral( "snes" ) );
    ASSERT_TRUE( createGamelist( target.gamelistPath ) );
 
-   const ShareClient client( QStringLiteral( "127.0.0.1" ), share.port, share.server.pairingCode() );
+   const ShareClient client( QStringLiteral( "127.0.0.1" ), share.port,
+                             share.server.pairingCode() );
    const Result<std::shared_ptr<SnapshotSource>> source = openRemoteSource( client, 0 );
    ASSERT_TRUE( source ) << source.error().toStdString();
 
@@ -242,7 +256,8 @@ TEST( ShareClient, ASyncOverTheNetworkPutsTheMastersGamesRomsAndMediaOnTheTarget
    EXPECT_TRUE( report.ok() ) << report.error.toStdString();
    EXPECT_EQ( report.added, 2 ) << "Sonic and Sonic in sub/; Vanished has no ROM";
    EXPECT_EQ( report.mediaCopied, 2 );
-   EXPECT_EQ( readAll( targetRoot.filePath( QStringLiteral( "snes/Sonic.zip" ) ) ), QByteArray( "rom" ) );
+   EXPECT_EQ( readAll( targetRoot.filePath( QStringLiteral( "snes/Sonic.zip" ) ) ),
+              QByteArray( "rom" ) );
 
    Gamelist synced;
    ASSERT_TRUE( synced.load( target ) );
@@ -259,7 +274,10 @@ bool waitUntil( const std::function<bool()>& aDone, int aMs = 5000 )
    QEventLoop loop;
    QTimer poll;
    QTimer::singleShot( aMs, &loop, &QEventLoop::quit );
-   QObject::connect( &poll, &QTimer::timeout, &loop, [&] { if ( aDone() ) loop.quit(); } );
+   QObject::connect( &poll, &QTimer::timeout, &loop, [&] {
+      if ( aDone() )
+         loop.quit();
+   } );
    poll.start( 20 );
    loop.exec();
    return aDone();
@@ -273,7 +291,8 @@ TEST( ShareDiscovery, AFinderListsAnAnnouncedShareAndForgetsItWhenItStops )
    const Result<quint16> port = finder.start( 0 );
    ASSERT_TRUE( port ) << port.error().toStdString();
 
-   ShareAnnouncer announcer( QStringLiteral( "Retroid" ), 4242, port.value(), { QHostAddress::LocalHost } );
+   ShareAnnouncer announcer( QStringLiteral( "Retroid" ), 4242, port.value(),
+                             { QHostAddress::LocalHost } );
    announcer.start();
    ASSERT_TRUE( waitUntil( [&] { return !finder.shares().isEmpty(); } ) );
    const FoundShare found = finder.shares().first();
@@ -282,7 +301,8 @@ TEST( ShareDiscovery, AFinderListsAnAnnouncedShareAndForgetsItWhenItStops )
    EXPECT_EQ( found.port, 4242 );
 
    announcer.stop();
-   EXPECT_TRUE( waitUntil( [&] { return finder.shares().isEmpty(); }, 8000 ) ) << "expires after a few seconds";
+   EXPECT_TRUE( waitUntil( [&] { return finder.shares().isEmpty(); }, 8000 ) )
+      << "expires after a few seconds";
 }
 
 TEST( ShareDiscovery, AFinderIgnoresDatagramsThatAreNotAnnouncements )
@@ -293,8 +313,10 @@ TEST( ShareDiscovery, AFinderIgnoresDatagramsThatAreNotAnnouncements )
 
    QUdpSocket sender;
    sender.writeDatagram( "hello", QHostAddress::LocalHost, port.value() );
-   sender.writeDatagram( R"({"gle":1,"port":0,"name":"x"})", QHostAddress::LocalHost, port.value() );
-   sender.writeDatagram( R"({"gle":2,"port":80,"name":"x"})", QHostAddress::LocalHost, port.value() );
+   sender.writeDatagram( R"({"gle":1,"port":0,"name":"x"})", QHostAddress::LocalHost,
+                         port.value() );
+   sender.writeDatagram( R"({"gle":2,"port":80,"name":"x"})", QHostAddress::LocalHost,
+                         port.value() );
    waitUntil( [] { return false; }, 300 );
    EXPECT_TRUE( finder.shares().isEmpty() );
 }

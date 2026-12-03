@@ -6,7 +6,8 @@ GamesController::GamesController( LibraryController* aLibrary, QObject* aParent 
    : QObject( aParent ), FLibrary( aLibrary )
 {
    for ( int category = 0; category < static_cast<int>( FilterCategory::Count ); ++category )
-      FCategoryNames.append( QLatin1String( filterCategoryName( static_cast<FilterCategory>( category ) ) ) );
+      FCategoryNames.append(
+         QLatin1String( filterCategoryName( static_cast<FilterCategory>( category ) ) ) );
 
    FProxy.setSourceModel( &FModel );
 
@@ -31,14 +32,14 @@ QString GamesController::countText() const
 {
    const int shown = FProxy.rowCount();
    return FFilter.category == FilterCategory::All
-      ? QStringLiteral( "%1 game(s) found." ).arg( shown )
-      : QStringLiteral( "%1 / %2 game(s) found." ).arg( shown ).arg( FModel.rowCount() );
+             ? QStringLiteral( "%1 game(s) found." ).arg( shown )
+             : QStringLiteral( "%1 / %2 game(s) found." ).arg( shown ).arg( FModel.rowCount() );
 }
 
 void GamesController::setCategory( int aCategory )
 {
-   if ( aCategory < 0 || aCategory >= static_cast<int>( FilterCategory::Count )
-        || aCategory == category() )
+   if ( aCategory < 0 || aCategory >= static_cast<int>( FilterCategory::Count ) ||
+        aCategory == category() )
       return;
 
    FFilter.category = static_cast<FilterCategory>( aCategory );

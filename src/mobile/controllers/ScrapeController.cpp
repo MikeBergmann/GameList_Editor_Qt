@@ -22,10 +22,14 @@ struct MediaKey
 };
 
 const MediaKey Cst_MediaKeys[] = {
-   { "box2d", Cst_MediaBox2d },       { "box3d", Cst_MediaBox3d },
-   { "mix1", Cst_MediaMix1 },         { "mix2", Cst_MediaMix2 },
-   { "screenshot", Cst_MediaScreenShot }, { "title", Cst_MediaSsTitle },
-   { "arcadeBox", Cst_MediaArcadeBox1 },  { "wheel", Cst_MediaWheel },
+   { "box2d", Cst_MediaBox2d },
+   { "box3d", Cst_MediaBox3d },
+   { "mix1", Cst_MediaMix1 },
+   { "mix2", Cst_MediaMix2 },
+   { "screenshot", Cst_MediaScreenShot },
+   { "title", Cst_MediaSsTitle },
+   { "arcadeBox", Cst_MediaArcadeBox1 },
+   { "wheel", Cst_MediaWheel },
 };
 
 constexpr const char* Cst_VideoKey = "video";
@@ -36,14 +40,18 @@ constexpr int Cst_MaxPictureSide = 2048;
 struct TextField
 {
    const char* key;
-   QString GameFields::* member;
+   QString GameFields::*member;
 };
 
 const TextField Cst_TextFields[] = {
-   { "name", &GameFields::name },           { "region", &GameFields::region },
-   { "releaseDate", &GameFields::releaseDate }, { "genre", &GameFields::genre },
-   { "developer", &GameFields::developer }, { "publisher", &GameFields::publisher },
-   { "rating", &GameFields::rating },       { "players", &GameFields::players },
+   { "name", &GameFields::name },
+   { "region", &GameFields::region },
+   { "releaseDate", &GameFields::releaseDate },
+   { "genre", &GameFields::genre },
+   { "developer", &GameFields::developer },
+   { "publisher", &GameFields::publisher },
+   { "rating", &GameFields::rating },
+   { "players", &GameFields::players },
    { "description", &GameFields::description },
 };
 
@@ -78,10 +86,11 @@ ScrapeController::ScrapeController( LibraryController* aLibrary, GamesController
                    : ScreenScraper;
    }
 
-   connect( &FDump, &LaunchBoxDump::downloadProgress, this, [this]( qint64 aReceived, qint64 aTotal ) {
-      FDumpProgress = aTotal > 0 ? static_cast<int>( aReceived * 100 / aTotal ) : -1;
-      emit dumpChanged();
-   } );
+   connect( &FDump, &LaunchBoxDump::downloadProgress, this,
+            [this]( qint64 aReceived, qint64 aTotal ) {
+               FDumpProgress = aTotal > 0 ? static_cast<int>( aReceived * 100 / aTotal ) : -1;
+               emit dumpChanged();
+            } );
    connect( &FDump, &LaunchBoxDump::unpacking, this, [this] {
       FDumpProgress = -1;
       emit dumpChanged();
@@ -110,17 +119,20 @@ ScrapeController::ScrapeController( LibraryController* aLibrary, GamesController
 
    connect( &FScraper, &Scraper::gameInfoReady, this, &ScrapeController::handleGameInfo );
    connect( &FScraper, &Scraper::gameInfoFailed, this,
-            [this]( const QString& aMessage, const QString& ) { handleGameInfoFailed( aMessage ); } );
+            [this]( const QString& aMessage, const QString& ) {
+               handleGameInfoFailed( aMessage );
+            } );
    connect( &FScraper, &Scraper::searchReady, this, &ScrapeController::handleSearchReady );
-   connect( &FScraper, &Scraper::searchFailed, this, [this]( const QString& aMessage, const QString& ) {
-      FAwaitingSearch = false;
-      if ( !FPicking ) {
-         fail( aMessage );
-         return;
-      }
-      FError = aMessage;
-      emit resultChanged();
-   } );
+   connect( &FScraper, &Scraper::searchFailed, this,
+            [this]( const QString& aMessage, const QString& ) {
+               FAwaitingSearch = false;
+               if ( !FPicking ) {
+                  fail( aMessage );
+                  return;
+               }
+               FError = aMessage;
+               emit resultChanged();
+            } );
    connect( &FScraper, &Scraper::mediaReady, this,
             [this]( int, const QImage& aImage ) { handleMediaReady( aImage ); } );
    connect( &FScraper, &Scraper::mediaFinished, this, &ScrapeController::handleMediaFinished );
@@ -128,12 +140,13 @@ ScrapeController::ScrapeController( LibraryController* aLibrary, GamesController
       if ( FAwaitingVideo )
          finishSave( aPath );
    } );
-   connect( &FScraper, &Scraper::fileSaveFailed, this, [this]( const QString&, const QString& aMessage ) {
-      if ( FAwaitingVideo ) {
-         FAwaitingVideo = false;
-         fail( aMessage );
-      }
-   } );
+   connect( &FScraper, &Scraper::fileSaveFailed, this,
+            [this]( const QString&, const QString& aMessage ) {
+               if ( FAwaitingVideo ) {
+                  FAwaitingVideo = false;
+                  fail( aMessage );
+               }
+            } );
 }
 
 ScrapeController::~ScrapeController()
@@ -331,11 +344,11 @@ void ScrapeController::applyNetworkSettings()
    settings.beginGroup( Cst_IniOptions );
 
    if ( settings.value( Cst_IniProxyUse, false ).toBool() ) {
-      QNetworkProxy::setApplicationProxy( QNetworkProxy(
-         QNetworkProxy::HttpProxy, settings.value( Cst_IniProxyServer ).toString(),
-         static_cast<quint16>( settings.value( Cst_IniProxyPort, 0 ).toInt() ),
-         settings.value( Cst_IniProxyUser ).toString(),
-         settings.value( Cst_IniProxyPwd ).toString() ) );
+      QNetworkProxy::setApplicationProxy(
+         QNetworkProxy( QNetworkProxy::HttpProxy, settings.value( Cst_IniProxyServer ).toString(),
+                        static_cast<quint16>( settings.value( Cst_IniProxyPort, 0 ).toInt() ),
+                        settings.value( Cst_IniProxyUser ).toString(),
+                        settings.value( Cst_IniProxyPwd ).toString() ) );
    } else {
       QNetworkProxy::setApplicationProxy( QNetworkProxy::NoProxy );
    }
@@ -419,7 +432,8 @@ void ScrapeController::buildLaunchBoxIndex( const QString& aPlatform )
    const auto db = std::make_shared<LaunchBoxDb>();
    const auto result = std::make_shared<Result<>>();
 
-   FIndexThread = QThread::create( [=] { *result = db->loadDump( metadata, files, mame, aPlatform ); } );
+   FIndexThread =
+      QThread::create( [=] { *result = db->loadDump( metadata, files, mame, aPlatform ); } );
    FIndexThread->setParent( this );
    connect( FIndexThread, &QThread::finished, this, [this, db, result, aPlatform] {
       FIndexThread->deleteLater();
@@ -492,8 +506,8 @@ void ScrapeController::sendRequest()
    request.romName = current->romName();
    request.romSize = QFileInfo( current->physicalRomPath ).size();
 
-   FScraper.requestGame( request, mediaTypes(), FMedia.value( QLatin1String( Cst_VideoKey ) ).toBool(),
-                         FLanguage );
+   FScraper.requestGame( request, mediaTypes(),
+                         FMedia.value( QLatin1String( Cst_VideoKey ) ).toBool(), FLanguage );
 }
 
 void ScrapeController::handleGameInfoFailed( const QString& aMessage )
@@ -608,8 +622,8 @@ void ScrapeController::handleGameInfo( const ScrapedInfo& aInfo )
 void ScrapeController::handleMediaReady( const QImage& aImage )
 {
    const bool tooBig = std::max( aImage.width(), aImage.height() ) > Cst_MaxPictureSide;
-   FPictures.append( tooBig ? aImage.scaled( Cst_MaxPictureSide, Cst_MaxPictureSide, Qt::KeepAspectRatio,
-                                             Qt::SmoothTransformation )
+   FPictures.append( tooBig ? aImage.scaled( Cst_MaxPictureSide, Cst_MaxPictureSide,
+                                             Qt::KeepAspectRatio, Qt::SmoothTransformation )
                             : aImage );
    emit picturesChanged();
 }
@@ -634,8 +648,8 @@ void ScrapeController::save()
    // The video is only a link until now: it is fetched to a temp file, which Gamelist then copies.
    if ( FSaveVideo && hasVideo() ) {
       FAwaitingVideo = true;
-      FScraper.downloadToFile( FInfo.videoLink,
-                               QDir::temp().filePath( QStringLiteral( "gamelisteditor-scrape-video.mp4" ) ) );
+      FScraper.downloadToFile( FInfo.videoLink, QDir::temp().filePath( QStringLiteral(
+                                                   "gamelisteditor-scrape-video.mp4" ) ) );
    } else {
       QTimer::singleShot( 0, this, [this] { finishSave( QString() ); } );
    }
@@ -652,8 +666,9 @@ void ScrapeController::finishSave( const QString& aVideoPath )
    }
 
    const bool picture = FSavePicture && FSelected >= 0;
-   const Result<> result = applyScrape( *list, index, FFields, FSaveInfos,
-                                        picture ? FPictures.at( FSelected ) : QImage(), aVideoPath );
+   const Result<> result =
+      applyScrape( *list, index, FFields, FSaveInfos,
+                   picture ? FPictures.at( FSelected ) : QImage(), aVideoPath );
 
    // Also when an earlier step failed and the video was never used.
    if ( !aVideoPath.isEmpty() )

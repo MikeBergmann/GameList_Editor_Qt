@@ -9,16 +9,16 @@
 #include "QtPrinters.h"
 #include "ScrapeController.h"
 #include "SettingsController.h"
-#include "Systems.h"
 #include "SyncController.h"
+#include "Systems.h"
 
 #include <gtest/gtest.h>
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QEventLoop>
-#include <QRegularExpression>
 #include <QImage>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -59,8 +59,11 @@ TEST( LibraryController, ListsSystemsWithAGamelistAndRemembersTheRoot )
    EXPECT_FALSE( library.isLoaded() );
    EXPECT_EQ( library.lastFolder(), fixture.dir.path() );
 
-   const QVariantMap snes = library.systems().at( systemIndex( library, QStringLiteral( "snes" ) ) ).toMap();
-   EXPECT_TRUE( snes.value( QStringLiteral( "logo" ) ).toString().startsWith( QStringLiteral( "qrc:/SystemsLogos/" ) ) );
+   const QVariantMap snes =
+      library.systems().at( systemIndex( library, QStringLiteral( "snes" ) ) ).toMap();
+   EXPECT_TRUE( snes.value( QStringLiteral( "logo" ) )
+                   .toString()
+                   .startsWith( QStringLiteral( "qrc:/SystemsLogos/" ) ) );
 }
 
 TEST( LibraryController, FailsOnAFolderWithoutGamelists )
@@ -104,21 +107,32 @@ TEST( LibraryController, MapsAnUnknownFolderToASystemTypeAndForgetsItAgain )
 
    const SystemInfo& info = systemInfo( skAM );
    const int choice = static_cast<int>( library.kindLabels().indexOf(
-      QStringLiteral( "%1 (%2)" ).arg( QLatin1String( info.name ), QLatin1String( info.folder ) ) ) );
+      QStringLiteral( "%1 (%2)" )
+         .arg( QLatin1String( info.name ), QLatin1String( info.folder ) ) ) );
    ASSERT_GT( choice, 0 );
 
    library.setKind( snes, choice );
-   EXPECT_FALSE( library.systems().at( snes ).toMap().value( QStringLiteral( "name" ) ).toString()
-                    .contains( QLatin1String( info.name ) ) ) << "the known folder is untouched";
+   EXPECT_FALSE( library.systems()
+                    .at( snes )
+                    .toMap()
+                    .value( QStringLiteral( "name" ) )
+                    .toString()
+                    .contains( QLatin1String( info.name ) ) )
+      << "the known folder is untouched";
 
    library.setKind( amiga, choice );
    EXPECT_EQ( library.kindChoice( amiga ), choice );
-   EXPECT_TRUE( library.systems().at( amiga ).toMap().value( QStringLiteral( "name" ) ).toString()
+   EXPECT_TRUE( library.systems()
+                   .at( amiga )
+                   .toMap()
+                   .value( QStringLiteral( "name" ) )
+                   .toString()
                    .contains( QLatin1String( info.name ) ) );
 
    LibraryController again;
    ASSERT_TRUE( again.openRoot( fixture.dir.path() ) );
-   EXPECT_EQ( again.kindChoice( systemIndex( again, QStringLiteral( "amiga500" ) ) ), choice ) << "stored";
+   EXPECT_EQ( again.kindChoice( systemIndex( again, QStringLiteral( "amiga500" ) ) ), choice )
+      << "stored";
 
    library.setKind( amiga, 0 );
    EXPECT_EQ( library.kindChoice( amiga ), 0 );
@@ -143,9 +157,11 @@ TEST( ActionsController, AddsTheChosenMissingRomsAndResetsTheGamesList )
 
    ActionsController actions( &fixture.library, &fixture.games );
    int finished = 0;
-   QObject::connect( &actions, &ActionsController::finished, [&]( bool aOk ) { finished += aOk ? 1 : 100; } );
+   QObject::connect( &actions, &ActionsController::finished,
+                     [&]( bool aOk ) { finished += aOk ? 1 : 100; } );
    ASSERT_TRUE( actions.find( ActionsController::AddRoms ) );
-   EXPECT_EQ( itemTexts( actions ), QStringList( { QStringLiteral( "Streets.zip" ), QStringLiteral( "sub/Zelda.sfc" ) } ) );
+   EXPECT_EQ( itemTexts( actions ), QStringList( { QStringLiteral( "Streets.zip" ),
+                                                   QStringLiteral( "sub/Zelda.sfc" ) } ) );
 
    actions.apply( { 1, 99 } );
    EXPECT_EQ( finished, 1 ) << actions.error().toStdString();
@@ -259,7 +275,8 @@ TEST( ActionsController, RenamesALinkedFileAfterItsRomAndOffersTheStrictChoiceOn
    EXPECT_TRUE( actions.error().isEmpty() ) << actions.error().toStdString();
    EXPECT_TRUE( QFileInfo::exists( fixture.path( "snes/media/images/Vanished.png" ) ) );
    EXPECT_FALSE( QFileInfo::exists( fixture.path( "snes/media/images/other.png" ) ) );
-   EXPECT_EQ( reload( fixture ).at( 0 ).imagePath, QStringLiteral( "./media/images/Vanished.png" ) );
+   EXPECT_EQ( reload( fixture ).at( 0 ).imagePath,
+              QStringLiteral( "./media/images/Vanished.png" ) );
 
    ASSERT_TRUE( actions.find( ActionsController::RenameMedia ) );
    EXPECT_TRUE( actions.items().isEmpty() );
@@ -275,7 +292,8 @@ TEST( ActionsController, CleanBackupsListsTheOlderOnesAndDeletesOnlyTheTicked )
 
    ASSERT_TRUE( actions.find( ActionsController::CleanBackups, 1 ) );
    ASSERT_EQ( actions.items().size(), 2 ) << "the newest one is kept";
-   EXPECT_TRUE( itemTexts( actions ).front().contains( QStringLiteral( "2021" ) ) ) << "newest first";
+   EXPECT_TRUE( itemTexts( actions ).front().contains( QStringLiteral( "2021" ) ) )
+      << "newest first";
 
    actions.apply( { 1 } );
    EXPECT_EQ( actions.report(), QStringLiteral( "1 backup(s) deleted." ) );
@@ -300,10 +318,12 @@ TEST( ActionsController, ExportsTheNamesTheListShowsToATextFileInTheSystemFolder
    ASSERT_TRUE( actions.exportList() ) << actions.error().toStdString();
    QFile file( fixture.path( "snes/snes.txt" ) );
    ASSERT_TRUE( file.open( QIODevice::ReadOnly ) );
-   const QStringList lines = QString::fromUtf8( file.readAll() ).split( QLatin1Char( '\n' ), Qt::SkipEmptyParts );
+   const QStringList lines =
+      QString::fromUtf8( file.readAll() ).split( QLatin1Char( '\n' ), Qt::SkipEmptyParts );
    ASSERT_EQ( lines.size(), model->rowCount() );
    EXPECT_EQ( lines.front(), model->index( 0, 0 ).data().toString() );
-   EXPECT_TRUE( actions.report().startsWith( QStringLiteral( "%1 game(s) exported" ).arg( lines.size() ) ) );
+   EXPECT_TRUE(
+      actions.report().startsWith( QStringLiteral( "%1 game(s) exported" ).arg( lines.size() ) ) );
 
    ActionsController without( &fixture.library );
    EXPECT_FALSE( without.exportList() ) << "no games list, nothing to export";
@@ -312,7 +332,8 @@ TEST( ActionsController, ExportsTheNamesTheListShowsToATextFileInTheSystemFolder
 TEST( ActionsController, LinkingAndRenamingDoNothingUnderEsde )
 {
    Fixture fixture;
-   writeFile( fixture.path( "ES-DE/settings/es_settings.xml" ), "<bool name=\"DebugMode\" value=\"false\" />\n" );
+   writeFile( fixture.path( "ES-DE/settings/es_settings.xml" ),
+              "<bool name=\"DebugMode\" value=\"false\" />\n" );
    writeFile( fixture.path( "ES-DE/gamelists/snes/gamelist.xml" ), Cst_Gamelist );
    writeFile( fixture.path( "ES-DE/ROMs/snes/Sonic.zip" ), "rom" );
    LibraryController library;
@@ -393,13 +414,15 @@ TEST( GamesController, ANewSystemClearsSearchAndSelectionButKeepsTheCategory )
    fixture.games.setCategory( static_cast<int>( FilterCategory::MissingImage ) );
    fixture.games.select( 0 );
 
-   ASSERT_TRUE( fixture.library.selectSystem( systemIndex( fixture.library, QStringLiteral( "megadrive" ) ) ) );
+   ASSERT_TRUE( fixture.library.selectSystem(
+      systemIndex( fixture.library, QStringLiteral( "megadrive" ) ) ) );
    EXPECT_EQ( fixture.games.search(), QString() );
    EXPECT_EQ( fixture.games.current(), -1 );
    EXPECT_EQ( fixture.games.category(), static_cast<int>( FilterCategory::MissingImage ) );
 
    writeFile( fixture.snes.gamelistPath, "<gameList><game>" );
-   EXPECT_FALSE( fixture.library.selectSystem( systemIndex( fixture.library, QStringLiteral( "snes" ) ) ) );
+   EXPECT_FALSE(
+      fixture.library.selectSystem( systemIndex( fixture.library, QStringLiteral( "snes" ) ) ) );
    EXPECT_EQ( model->rowCount(), 0 );
 }
 
@@ -422,11 +445,13 @@ TEST( FileBrowserController, ListsTheVolumesThenFoldersAndGoesBackUp )
 
    FileBrowserController browser( storage.path() );
    EXPECT_TRUE( browser.atRoots() );
-   EXPECT_EQ( names( browser ), QStringList( { QStringLiteral( "Internal storage" ), QStringLiteral( "1107-2E5F" ) } ) );
+   EXPECT_EQ( names( browser ), QStringList( { QStringLiteral( "Internal storage" ),
+                                               QStringLiteral( "1107-2E5F" ) } ) );
 
    browser.open( internal );
    EXPECT_FALSE( browser.atRoots() );
-   EXPECT_EQ( names( browser ), QStringList( { QStringLiteral( ".hidden" ), QStringLiteral( "ROMs" ) } ) );
+   EXPECT_EQ( names( browser ),
+              QStringList( { QStringLiteral( ".hidden" ), QStringLiteral( "ROMs" ) } ) );
 
    browser.open( internal + QStringLiteral( "/ROMs" ) );
    EXPECT_EQ( names( browser ), QStringList( QStringLiteral( "snes" ) ) );
@@ -462,8 +487,10 @@ TEST( GameEditController, TracksTypedValuesAndSavesThem )
    auto& edit = fixture.edit;
    fixture.games.select( 2 );  // "Vanished", the last row
 
-   EXPECT_EQ( edit.values().value( QStringLiteral( "name" ) ).toString(), QStringLiteral( "Vanished" ) );
-   EXPECT_EQ( edit.values().value( QStringLiteral( "romPath" ) ).toString(), QStringLiteral( "./Vanished.zip" ) );
+   EXPECT_EQ( edit.values().value( QStringLiteral( "name" ) ).toString(),
+              QStringLiteral( "Vanished" ) );
+   EXPECT_EQ( edit.values().value( QStringLiteral( "romPath" ) ).toString(),
+              QStringLiteral( "./Vanished.zip" ) );
    EXPECT_FALSE( edit.isDirty() );
 
    edit.setField( QStringLiteral( "name" ), QStringLiteral( "Renamed" ) );
@@ -472,7 +499,8 @@ TEST( GameEditController, TracksTypedValuesAndSavesThem )
    EXPECT_TRUE( edit.isDirty() );
    edit.revert();
    EXPECT_FALSE( edit.isDirty() );
-   EXPECT_EQ( edit.values().value( QStringLiteral( "name" ) ).toString(), QStringLiteral( "Vanished" ) );
+   EXPECT_EQ( edit.values().value( QStringLiteral( "name" ) ).toString(),
+              QStringLiteral( "Vanished" ) );
 
    edit.setField( QStringLiteral( "name" ), QStringLiteral( "Renamed" ) );
    edit.setField( QStringLiteral( "favorite" ), 1 );
@@ -496,7 +524,8 @@ TEST( GameEditController, KeepsTheTypedValuesWhenTheSaveFails )
    EXPECT_FALSE( fixture.edit.save() );
    EXPECT_FALSE( fixture.edit.error().isEmpty() );
    EXPECT_TRUE( fixture.edit.isDirty() );
-   EXPECT_EQ( fixture.edit.values().value( QStringLiteral( "name" ) ).toString(), QStringLiteral( "Renamed" ) );
+   EXPECT_EQ( fixture.edit.values().value( QStringLiteral( "name" ) ).toString(),
+              QStringLiteral( "Renamed" ) );
 }
 
 TEST( FileBrowserController, ListsFilesWithTheChosenSuffixesAfterTheFolders )
@@ -514,7 +543,8 @@ TEST( FileBrowserController, ListsFilesWithTheChosenSuffixesAfterTheFolders )
 
    browser.setSuffixes( { QStringLiteral( "png" ), QStringLiteral( "jpg" ) } );
    EXPECT_EQ( browser.path(), internal );
-   EXPECT_EQ( names( browser ), QStringList( { QStringLiteral( "Pics" ), QStringLiteral( "a.jpg" ), QStringLiteral( "b.PNG" ) } ) );
+   EXPECT_EQ( names( browser ), QStringList( { QStringLiteral( "Pics" ), QStringLiteral( "a.jpg" ),
+                                               QStringLiteral( "b.PNG" ) } ) );
    EXPECT_FALSE( browser.entries().at( 1 ).toMap().value( QStringLiteral( "isDir" ) ).toBool() );
 }
 
@@ -539,7 +569,8 @@ TEST( GameEditController, ChangesMediaWithoutLosingTypedValues )
    ASSERT_TRUE( edit.changeVideo( video ) ) << edit.error().toStdString();
    EXPECT_FALSE( edit.imageSource().isEmpty() );
    EXPECT_TRUE( edit.hasVideo() );
-   EXPECT_EQ( edit.videoSource().toLocalFile().section( '/', -1 ), QStringLiteral( "Vanished.mp4" ) );
+   EXPECT_EQ( edit.videoSource().toLocalFile().section( '/', -1 ),
+              QStringLiteral( "Vanished.mp4" ) );
    EXPECT_TRUE( edit.isDirty() );
 
    const Gamelist again = reload( fixture );
@@ -560,23 +591,33 @@ TEST( GameEditController, ShowsTheDetailsAndHashesTheRomOffTheUiThread )
    auto& edit = fixture.edit;
 
    fixture.games.select( 2 );  // Vanished.zip is not on disk
-   EXPECT_TRUE( edit.info().value( QStringLiteral( "rom" ) ).toString().endsWith( QStringLiteral( " (missing)" ) ) );
+   EXPECT_TRUE( edit.info()
+                   .value( QStringLiteral( "rom" ) )
+                   .toString()
+                   .endsWith( QStringLiteral( " (missing)" ) ) );
    edit.computeHashes();
    EXPECT_FALSE( edit.isHashing() ) << "nothing to hash";
 
    fixture.games.select( 0 );
-   EXPECT_TRUE( edit.info().value( QStringLiteral( "gamelist" ) ).toString().endsWith( QStringLiteral( "gamelist.xml" ) ) );
+   EXPECT_TRUE( edit.info()
+                   .value( QStringLiteral( "gamelist" ) )
+                   .toString()
+                   .endsWith( QStringLiteral( "gamelist.xml" ) ) );
    ASSERT_TRUE( edit.info().value( QStringLiteral( "md5" ) ).toString().isEmpty() );
 
    QEventLoop loop;
    QTimer::singleShot( 10000, &loop, &QEventLoop::quit );
-   QObject::connect( &edit, &GameEditController::infoChanged, &loop, [&] { if ( !edit.isHashing() ) loop.quit(); } );
+   QObject::connect( &edit, &GameEditController::infoChanged, &loop, [&] {
+      if ( !edit.isHashing() )
+         loop.quit();
+   } );
    edit.computeHashes();
    EXPECT_TRUE( edit.isHashing() );
    loop.exec();
 
    ASSERT_FALSE( edit.isHashing() );
-   const QString md5 = QString::fromLatin1( QCryptographicHash::hash( "rom", QCryptographicHash::Md5 ).toHex().toUpper() );
+   const QString md5 = QString::fromLatin1(
+      QCryptographicHash::hash( "rom", QCryptographicHash::Md5 ).toHex().toUpper() );
    EXPECT_EQ( edit.info().value( QStringLiteral( "md5" ) ).toString(), md5 );
    EXPECT_FALSE( edit.info().value( QStringLiteral( "crc32" ) ).toString().isEmpty() );
    EXPECT_FALSE( edit.info().value( QStringLiteral( "sha1" ) ).toString().isEmpty() );
@@ -656,7 +697,8 @@ TEST( SettingsController, WritesEveryChangeToQSettingsAndNormalisesThem )
    EXPECT_EQ( values.value( QStringLiteral( "ssUser" ) ).toString(), QStringLiteral( "mike" ) );
    EXPECT_TRUE( values.value( QStringLiteral( "proxyUse" ) ).toBool() );
    EXPECT_EQ( values.value( QStringLiteral( "proxyPort" ) ).toString(), QStringLiteral( "65535" ) );
-   EXPECT_EQ( values.value( QStringLiteral( "language" ) ).toInt(), static_cast<int>( Cst_IniLanguageDefault ) )
+   EXPECT_EQ( values.value( QStringLiteral( "language" ) ).toInt(),
+              static_cast<int>( Cst_IniLanguageDefault ) )
       << "an out-of-range language falls back to the default";
 
    QSettings stored;
@@ -730,7 +772,8 @@ TEST( ScrapeController, ASuccessfulReplyFillsTheFieldsAndArmsSaveWhenTheMediaIsD
 
    // No pictures: the empty batch ends at once, inside the gameInfoReady handler.
    emit scrape.scraper().gameInfoReady( sampleInfo() );
-   EXPECT_EQ( scrape.values().value( QStringLiteral( "name" ) ).toString(), QStringLiteral( "Sonic the Hedgehog 2" ) );
+   EXPECT_EQ( scrape.values().value( QStringLiteral( "name" ) ).toString(),
+              QStringLiteral( "Sonic the Hedgehog 2" ) );
    EXPECT_TRUE( scrape.hasResult() );
    EXPECT_TRUE( scrape.canSave() );
 
@@ -944,8 +987,10 @@ TEST( ScrapeController, LaunchBoxFillsTheFieldsFromTheLocalDump )
 
    EXPECT_TRUE( scrape.error().isEmpty() ) << scrape.error().toStdString();
    EXPECT_TRUE( scrape.hasResult() );
-   EXPECT_EQ( scrape.values().value( QStringLiteral( "name" ) ).toString(), QStringLiteral( "Sonic the Hedgehog" ) );
-   EXPECT_EQ( scrape.values().value( QStringLiteral( "developer" ) ).toString(), QStringLiteral( "Sega" ) );
+   EXPECT_EQ( scrape.values().value( QStringLiteral( "name" ) ).toString(),
+              QStringLiteral( "Sonic the Hedgehog" ) );
+   EXPECT_EQ( scrape.values().value( QStringLiteral( "developer" ) ).toString(),
+              QStringLiteral( "Sega" ) );
    EXPECT_FALSE( scrape.hasVideo() );
 }
 
@@ -987,7 +1032,8 @@ TEST( ScrapeController, LaunchBoxOffersSimilarNamesWhenNoneMatchesExactly )
    EXPECT_FALSE( scrape.isPicking() );
    waitFor( [&] { return !scrape.isBusy(); } );
    EXPECT_TRUE( scrape.hasResult() );
-   EXPECT_EQ( scrape.values().value( QStringLiteral( "name" ) ).toString(), QStringLiteral( "Sonic Spinball" ) );
+   EXPECT_EQ( scrape.values().value( QStringLiteral( "name" ) ).toString(),
+              QStringLiteral( "Sonic Spinball" ) );
 }
 
 TEST( ScrapeController, TheSourceIsRememberedAndChangingItDropsTheResult )
@@ -1034,7 +1080,8 @@ TEST( ActionsController, ShrinksOversizedPicturesOnAWorkerAndReports )
 
    EXPECT_TRUE( finished );
    EXPECT_FALSE( actions.isBusy() );
-   EXPECT_TRUE( actions.report().startsWith( QStringLiteral( "1 picture(s) shrunk" ) ) ) << actions.report().toStdString();
+   EXPECT_TRUE( actions.report().startsWith( QStringLiteral( "1 picture(s) shrunk" ) ) )
+      << actions.report().toStdString();
    EXPECT_LT( QFileInfo( picture ).size(), 100 * 1024 );
 }
 
@@ -1056,10 +1103,12 @@ TEST( SyncController, APullBringsTheSharedLibraryIntoTheOpenRoot )
    ASSERT_TRUE( sharer.startSharing() ) << sharer.error().toStdString();
    EXPECT_TRUE( sharer.isSharing() );
    EXPECT_EQ( sharer.shareCode().size(), 6 );
-   EXPECT_FALSE( sharer.shareCode().contains( QRegularExpression( QStringLiteral( "\\D" ) ) ) ) << "digits only";
+   EXPECT_FALSE( sharer.shareCode().contains( QRegularExpression( QStringLiteral( "\\D" ) ) ) )
+      << "digits only";
 
    QTemporaryDir targetDir;
-   ASSERT_TRUE( createGamelist( systemAt( targetDir.path(), QStringLiteral( "snes" ) ).gamelistPath ) );
+   ASSERT_TRUE(
+      createGamelist( systemAt( targetDir.path(), QStringLiteral( "snes" ) ).gamelistPath ) );
    LibraryController targetLibrary;
    ASSERT_TRUE( targetLibrary.openRoot( targetDir.path() ) );
    SyncController puller( &targetLibrary );
@@ -1090,12 +1139,14 @@ TEST( SyncController, APullBringsTheSharedLibraryIntoTheOpenRoot )
    EXPECT_TRUE( puller.isBusy() );
    waitFor( [&] { return finished >= 0; } );
    ASSERT_EQ( finished, 1 ) << puller.report().toStdString();
-   EXPECT_NE( puller.report().indexOf( QStringLiteral( "snes: 2 added" ) ), -1 ) << puller.report().toStdString();
+   EXPECT_NE( puller.report().indexOf( QStringLiteral( "snes: 2 added" ) ), -1 )
+      << puller.report().toStdString();
 
    QFile rom( targetDir.filePath( QStringLiteral( "snes/Sonic.zip" ) ) );
    ASSERT_TRUE( rom.open( QIODevice::ReadOnly ) );
    EXPECT_EQ( rom.readAll(), QByteArray( "rom" ) );
-   EXPECT_TRUE( targetLibrary.selectSystem( systemIndex( targetLibrary, QStringLiteral( "snes" ) ) ) );
+   EXPECT_TRUE(
+      targetLibrary.selectSystem( systemIndex( targetLibrary, QStringLiteral( "snes" ) ) ) );
 
    sharer.stopSharing();
    EXPECT_FALSE( sharer.isSharing() );
@@ -1116,7 +1167,8 @@ TEST( SyncController, ReportsAWrongCodeAndMissingInput )
    EXPECT_FALSE( noRoot.startSharing() );
 
    QTemporaryDir targetDir;
-   ASSERT_TRUE( createGamelist( systemAt( targetDir.path(), QStringLiteral( "snes" ) ).gamelistPath ) );
+   ASSERT_TRUE(
+      createGamelist( systemAt( targetDir.path(), QStringLiteral( "snes" ) ).gamelistPath ) );
    LibraryController targetLibrary;
    ASSERT_TRUE( targetLibrary.openRoot( targetDir.path() ) );
    SyncController puller( &targetLibrary );
@@ -1126,7 +1178,8 @@ TEST( SyncController, ReportsAWrongCodeAndMissingInput )
    puller.pull( QStringLiteral( "127.0.0.1" ), sharer.sharePort(), QStringLiteral( "WRONGCOD" ) );
    waitFor( [&] { return planned >= 0; } );
    EXPECT_EQ( planned, 0 );
-   EXPECT_NE( puller.error().indexOf( QStringLiteral( "pairing code" ) ), -1 ) << puller.error().toStdString();
+   EXPECT_NE( puller.error().indexOf( QStringLiteral( "pairing code" ) ), -1 )
+      << puller.error().toStdString();
    EXPECT_TRUE( puller.items().isEmpty() );
 
    planned = -1;

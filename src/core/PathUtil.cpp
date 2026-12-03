@@ -11,7 +11,7 @@
 namespace {
 bool GTrashEnabled = true;
 constexpr int Cst_ChunkSize = 64 * 1024;
-}
+}  // namespace
 
 // Gamelist paths are relative to the system folder and start with "./", which
 // cleanPath folds away. Always joined with '/', which Qt accepts on every platform.
@@ -116,7 +116,8 @@ Result<QString> swapIn( const QString& aStaged, const QString& aTarget )
       QFile::remove( aStaged );
       if ( !backup.isEmpty() && !QFile::rename( backup, aTarget ) )
          return Error{
-            QStringLiteral( "Cannot write %1; the original is kept as %2." ).arg( aTarget, backup ) };
+            QStringLiteral( "Cannot write %1; the original is kept as %2." ).arg( aTarget, backup )
+         };
       return Error{ QStringLiteral( "Cannot write %1." ).arg( aTarget ) };
    }
 

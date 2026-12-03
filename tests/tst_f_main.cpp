@@ -10,8 +10,8 @@
 
 #include <gtest/gtest.h>
 
-#include <QApplication>
 #include <QAction>
+#include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QGroupBox>
@@ -68,7 +68,8 @@ TEST( MainWindow, TheTitleSaysES_DEOnlyForAnEsdeFolder )
    editor.openRootFolder( fixture.dir.path() );
    EXPECT_FALSE( editor.windowTitle().contains( QStringLiteral( "ES-DE" ) ) );
 
-   writeFile( fixture.path( "ES-DE/settings/es_settings.xml" ), "<bool name=\"DebugMode\" value=\"false\" />\n" );
+   writeFile( fixture.path( "ES-DE/settings/es_settings.xml" ),
+              "<bool name=\"DebugMode\" value=\"false\" />\n" );
    writeFile( fixture.path( "ES-DE/gamelists/snes/gamelist.xml" ), Cst_Gamelist );
    editor.openRootFolder( fixture.path( "ES-DE" ) );
    EXPECT_TRUE( editor.windowTitle().contains( QStringLiteral( "ES-DE" ) ) );
@@ -160,12 +161,12 @@ TEST( MainWindow, TheFourListWidgetsDriveTheFilter )
    EXPECT_FALSE( fullRomName->isEnabled() );
    listByRom->setChecked( true );
    EXPECT_TRUE( fullRomName->isEnabled() );
-   EXPECT_EQ( shown( editor ), QStringList( { QStringLiteral( "Sonic.zip" ),
-                                               QStringLiteral( "Sonic.zip" ) } ) );
+   EXPECT_EQ( shown( editor ),
+              QStringList( { QStringLiteral( "Sonic.zip" ), QStringLiteral( "Sonic.zip" ) } ) );
 
    fullRomName->setChecked( true );
-   EXPECT_EQ( shown( editor ), QStringList( { QStringLiteral( "Sonic.zip" ),
-                                               QStringLiteral( "sub/Sonic.zip" ) } ) );
+   EXPECT_EQ( shown( editor ),
+              QStringList( { QStringLiteral( "Sonic.zip" ), QStringLiteral( "sub/Sonic.zip" ) } ) );
 
    // A search that only the ROM path can satisfy, to prove the display string
    // and the searched string are the same string.
@@ -297,7 +298,8 @@ TEST( MainWindow, DeleteOrphansDropsTheGameSavesAndResetsTheViews )
    EXPECT_EQ( editor.findChild<QLabel*>( QStringLiteral( "Lbl_NbGamesFound" ) )->text(),
               QStringLiteral( "2 game(s) found." ) );
    // The first row is selected again, so the editor shows a game, not a stale one.
-   EXPECT_EQ( editor.findChild<QListView*>( QStringLiteral( "Lbx_Games" ) )->currentIndex().row(), 0 );
+   EXPECT_EQ( editor.findChild<QListView*>( QStringLiteral( "Lbx_Games" ) )->currentIndex().row(),
+              0 );
 }
 
 // Saying No leaves the gamelist alone.

@@ -2,8 +2,8 @@
 
 #include "F_About.h"
 #include "F_AdvNameEditor.h"
-#include "F_Connect.h"
 #include "F_ConfigureNetwork.h"
+#include "F_Connect.h"
 #include "F_Help.h"
 #include "F_MoreInfos.h"
 #include "F_Share.h"
@@ -24,7 +24,8 @@
 
 namespace {
 
-template <typename TDialog> void expectConstructs()
+template <typename TDialog>
+void expectConstructs()
 {
    TDialog dialog;
    EXPECT_FALSE( dialog.windowTitle().isEmpty() );
@@ -114,7 +115,9 @@ TEST( Dialogs, SyncDetailsListEachGameWithWhatChanges )
    EXPECT_TRUE( text.contains( QStringLiteral( "snes \u2192 snes2" ) ) ) << text.toStdString();
    EXPECT_TRUE( text.contains( QStringLiteral( "(will be created)" ) ) );
    EXPECT_TRUE( text.contains( QStringLiteral( "New games (1)" ) ) );
-   EXPECT_TRUE( text.contains( QStringLiteral( "Sonic  [fields: name, genre; cover: Sonic.png]" ) ) ) << text.toStdString();
+   EXPECT_TRUE(
+      text.contains( QStringLiteral( "Sonic  [fields: name, genre; cover: Sonic.png]" ) ) )
+      << text.toStdString();
    EXPECT_TRUE( text.contains( QStringLiteral( "Updated games (1)" ) ) );
    EXPECT_TRUE( text.contains( QStringLiteral( "Mario  [fields: rating]" ) ) );
    EXPECT_TRUE( text.contains( QStringLiteral( "Unchanged: 7" ) ) );
@@ -141,11 +144,15 @@ TEST( Dialogs, SyncListsEverySystemAndReturnsOnlyTheTickedOnes )
       ASSERT_NE( list, nullptr );
       ASSERT_EQ( list->topLevelItemCount(), 2 );
       EXPECT_EQ( list->topLevelItem( 0 )->checkState( 0 ), Qt::Checked );
-      EXPECT_EQ( list->topLevelItem( 1 )->checkState( 0 ), Qt::Unchecked ) << "nothing to do: not ticked";
+      EXPECT_EQ( list->topLevelItem( 1 )->checkState( 0 ), Qt::Unchecked )
+         << "nothing to do: not ticked";
       EXPECT_FALSE( list->topLevelItem( 1 )->flags().testFlag( Qt::ItemIsEnabled ) );
       const auto buttons = dialog.findChildren<QPushButton*>( QStringLiteral( "Btn_Details" ) );
-      EXPECT_EQ( buttons.size(), 2 ) << "a Details button per system, also for one with nothing to do";
-      EXPECT_TRUE( dialog.findChild<QPlainTextEdit*>( QStringLiteral( "Txt_Notes" ) )->toPlainText().contains( QStringLiteral( "1 game(s) only on the target" ) ) );
+      EXPECT_EQ( buttons.size(), 2 )
+         << "a Details button per system, also for one with nothing to do";
+      EXPECT_TRUE( dialog.findChild<QPlainTextEdit*>( QStringLiteral( "Txt_Notes" ) )
+                      ->toPlainText()
+                      .contains( QStringLiteral( "1 game(s) only on the target" ) ) );
       dialog.accept();
    } );
 
@@ -160,10 +167,13 @@ TEST( Dialogs, ConnectNeedsAllThreeFields )
    QTimer::singleShot( 0, &dialog, [&dialog] {
       auto* connectButton = dialog.findChild<QDialogButtonBox*>()->button( QDialogButtonBox::Ok );
       EXPECT_FALSE( connectButton->isEnabled() );
-      dialog.findChild<QLineEdit*>( QStringLiteral( "Edt_Host" ) )->setText( QStringLiteral( " 192.168.1.5 " ) );
-      dialog.findChild<QLineEdit*>( QStringLiteral( "Edt_Port" ) )->setText( QStringLiteral( "4242" ) );
+      dialog.findChild<QLineEdit*>( QStringLiteral( "Edt_Host" ) )
+         ->setText( QStringLiteral( " 192.168.1.5 " ) );
+      dialog.findChild<QLineEdit*>( QStringLiteral( "Edt_Port" ) )
+         ->setText( QStringLiteral( "4242" ) );
       EXPECT_FALSE( connectButton->isEnabled() ) << "no code yet";
-      dialog.findChild<QLineEdit*>( QStringLiteral( "Edt_Code" ) )->setText( QStringLiteral( "123456" ) );
+      dialog.findChild<QLineEdit*>( QStringLiteral( "Edt_Code" ) )
+         ->setText( QStringLiteral( "123456" ) );
       EXPECT_TRUE( connectButton->isEnabled() );
       connectButton->click();
    } );

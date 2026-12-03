@@ -43,8 +43,8 @@ struct MediaVerdict
 };
 
 // aTargetGame is null for a game the target does not have yet.
-MediaVerdict judgeMedia( const MasterSource& aMaster, const Game& aSource, const Game* aTargetGame, bool aIsImage,
-                         bool aTargetEsde )
+MediaVerdict judgeMedia( const MasterSource& aMaster, const Game& aSource, const Game* aTargetGame,
+                         bool aIsImage, bool aTargetEsde )
 {
    const bool sourceMissing = aIsImage ? aSource.missingImage : aSource.missingVideo;
    if ( sourceMissing )
@@ -56,9 +56,12 @@ MediaVerdict judgeMedia( const MasterSource& aMaster, const Game& aSource, const
 
    // A video ES-DE cannot play is left out; a picture is converted on the way in.
    if ( unreadable && !aIsImage )
-      return { false, QStringLiteral( "%1: ES-DE cannot play the .%2 video." ).arg( aSource.name, suffix ) };
+      return {
+         false, QStringLiteral( "%1: ES-DE cannot play the .%2 video." ).arg( aSource.name, suffix )
+      };
 
-   const bool targetMissing = !aTargetGame || ( aIsImage ? aTargetGame->missingImage : aTargetGame->missingVideo );
+   const bool targetMissing =
+      !aTargetGame || ( aIsImage ? aTargetGame->missingImage : aTargetGame->missingVideo );
    if ( targetMissing )
       return { true, {} };
 
@@ -67,7 +70,9 @@ MediaVerdict judgeMedia( const MasterSource& aMaster, const Game& aSource, const
    if ( unreadable )
       return {};
 
-   return { mediaDiffers( aMaster, source, aIsImage ? aTargetGame->physicalImagePath : aTargetGame->physicalVideoPath ),
+   return { mediaDiffers( aMaster, source,
+                          aIsImage ? aTargetGame->physicalImagePath
+                                   : aTargetGame->physicalVideoPath ),
             {} };
 }
 
@@ -75,7 +80,8 @@ MediaVerdict judgeMedia( const MasterSource& aMaster, const Game& aSource, const
 QString rejection( const Game& aSource, bool aDuplicate, bool aOnTarget )
 {
    if ( QDir::isAbsolutePath( aSource.romPath ) )
-      return QStringLiteral( "%1: the path %2 is absolute and cannot be matched." ).arg( aSource.name, aSource.romPath );
+      return QStringLiteral( "%1: the path %2 is absolute and cannot be matched." )
+         .arg( aSource.name, aSource.romPath );
 
    if ( aDuplicate )
       return QStringLiteral( "%1: %2 is listed more than once on the master; the first is used." )
@@ -85,19 +91,21 @@ QString rejection( const Game& aSource, bool aDuplicate, bool aOnTarget )
       return {};
 
    if ( aSource.isOrphan )
-      return QStringLiteral( "%1: the ROM %2 is missing on the master." ).arg( aSource.name, aSource.romPath );
+      return QStringLiteral( "%1: the ROM %2 is missing on the master." )
+         .arg( aSource.name, aSource.romPath );
 
    // Limitation: addGames takes files only. Upgrade: let it add a folder ROM.
    if ( QFileInfo( aSource.physicalRomPath ).isDir() )
-      return QStringLiteral( "%1: %2 is a folder ROM; folder ROMs are not synced." ).arg( aSource.name, aSource.romPath );
+      return QStringLiteral( "%1: %2 is a folder ROM; folder ROMs are not synced." )
+         .arg( aSource.name, aSource.romPath );
 
    return {};
 }
 
 // What one master game needs on the target (aTargetIndex -1: it is new there). The problems
 // of its ROM files and media, and the ROM bytes, are added to aPlan.
-SyncGame planGame( SystemPlan& aPlan, const MasterSource& aSource, const Gamelist& aMaster, const Gamelist& aTarget,
-                   int aSourceIndex, int aTargetIndex )
+SyncGame planGame( SystemPlan& aPlan, const MasterSource& aSource, const Gamelist& aMaster,
+                   const Gamelist& aTarget, int aSourceIndex, int aTargetIndex )
 {
    const Game& source = aMaster.at( aSourceIndex );
    SyncGame game;
@@ -107,11 +115,13 @@ SyncGame planGame( SystemPlan& aPlan, const MasterSource& aSource, const Gamelis
    game.romLink = source.romPath;
 
    const GameFields values = gameFields( source );
-   game.fields = ( aTargetIndex < 0 ? filledFields( values ) : changedFields( aTarget.at( aTargetIndex ), values ) ) &
+   game.fields = ( aTargetIndex < 0 ? filledFields( values )
+                                    : changedFields( aTarget.at( aTargetIndex ), values ) ) &
                  syncedFields();
 
    if ( aPlan.copyRoms && !source.isOrphan ) {
-      game.rom = planRomCopy( aMaster.romDir(), romDirOf( aPlan.pair.target ), source.romPath, aSource );
+      game.rom =
+         planRomCopy( aMaster.romDir(), romDirOf( aPlan.pair.target ), source.romPath, aSource );
       aPlan.problems << game.rom.problems;
       aPlan.romBytes += game.rom.bytes;
    }
@@ -124,7 +134,8 @@ SyncGame planGame( SystemPlan& aPlan, const MasterSource& aSource, const Gamelis
          aPlan.problems << verdict.problem;
       if ( !verdict.copy )
          continue;
-      ( isImage ? game.imageSource : game.videoSource ) = isImage ? source.physicalImagePath : source.physicalVideoPath;
+      ( isImage ? game.imageSource : game.videoSource ) =
+         isImage ? source.physicalImagePath : source.physicalVideoPath;
    }
    return game;
 }
@@ -136,7 +147,8 @@ Result<> checkMasterUnchanged( const SystemPlan& aPlan, const Gamelist& aMaster 
    for ( const SyncGame& game : aPlan.games ) {
       if ( game.sourceIndex < 0 || game.sourceIndex >= aMaster.count() ||
            aMaster.at( game.sourceIndex ).romPath != game.romLink )
-         return Error{ QStringLiteral( "The master's %1 changed since the plan was made. Plan again." )
+         return Error{ QStringLiteral(
+                          "The master's %1 changed since the plan was made. Plan again." )
                           .arg( aPlan.pair.source.folderName ) };
    }
    return {};
@@ -169,7 +181,8 @@ Result<> copyPlannedRoms( const SystemPlan& aPlan, MasterSource& aSource, const 
    if ( !aPlan.copyRoms || files.isEmpty() )
       return {};
 
-   if ( const Result<> space = checkFreeSpace( romDirOf( aPlan.pair.target ), aPlan.romBytes ); !space )
+   if ( const Result<> space = checkFreeSpace( romDirOf( aPlan.pair.target ), aPlan.romBytes );
+        !space )
       return space;
 
    // One file at a time: a remote source holds only the file being copied.
@@ -181,8 +194,9 @@ Result<> copyPlannedRoms( const SystemPlan& aPlan, MasterSource& aSource, const 
       RomFile staged = file;
       staged.source = local.value();
       const Result<> copied = copyRomFiles( { staged }, [&]( const RomFile& ) {
-         return aProceed( QStringLiteral( "%1: copying %2" )
-                             .arg( aPlan.pair.source.folderName, QFileInfo( file.source ).fileName() ) );
+         return aProceed(
+            QStringLiteral( "%1: copying %2" )
+               .arg( aPlan.pair.source.folderName, QFileInfo( file.source ).fileName() ) );
       } );
       aSource.release( file.source );
       if ( !copied )
@@ -193,7 +207,8 @@ Result<> copyPlannedRoms( const SystemPlan& aPlan, MasterSource& aSource, const 
 
 // Puts the plan's new games on the target. Returns the key of each ROM given to addGames,
 // by plan row. A ROM that did not reach the target (missing on the master) cannot become a game.
-Result<QHash<int, QString>> addNewGames( const SystemPlan& aPlan, Gamelist& aTarget, SystemReport& aReport )
+Result<QHash<int, QString>> addNewGames( const SystemPlan& aPlan, Gamelist& aTarget,
+                                         SystemReport& aReport )
 {
    QStringList romPaths;
    QHash<int, QString> addedKeys;
@@ -226,8 +241,9 @@ struct TargetChanges
 };
 
 // Resolves each plan row to its target index (after addGames, so the indices are fresh).
-TargetChanges collectChanges( const SystemPlan& aPlan, const Gamelist& aMaster, const Gamelist& aTarget,
-                              const QHash<int, QString>& aAddedKeys, SystemReport& aReport )
+TargetChanges collectChanges( const SystemPlan& aPlan, const Gamelist& aMaster,
+                              const Gamelist& aTarget, const QHash<int, QString>& aAddedKeys,
+                              SystemReport& aReport )
 {
    const QHash<QString, int> targetKeys = romIndex( aTarget, aTarget.foldsCase() );
    TargetChanges changes;
@@ -237,16 +253,19 @@ TargetChanges collectChanges( const SystemPlan& aPlan, const Gamelist& aMaster, 
       if ( game.targetIndex < 0 && !aAddedKeys.contains( i ) )
          continue;
 
-      const int index = game.targetIndex >= 0 ? game.targetIndex : targetKeys.value( aAddedKeys.value( i ), -1 );
+      const int index =
+         game.targetIndex >= 0 ? game.targetIndex : targetKeys.value( aAddedKeys.value( i ), -1 );
       if ( index < 0 ) {
-         aReport.skipped << QStringLiteral( "%1: not found on the target after adding." ).arg( game.name );
+         aReport.skipped
+            << QStringLiteral( "%1: not found on the target after adding." ).arg( game.name );
          continue;
       }
 
       if ( game.targetIndex >= 0 )
          ++aReport.updated;
       if ( game.fields )
-         changes.updates.append( { index, gameFields( aMaster.at( game.sourceIndex ) ), game.fields } );
+         changes.updates.append(
+            { index, gameFields( aMaster.at( game.sourceIndex ) ), game.fields } );
       if ( !game.imageSource.isEmpty() )
          changes.copies.append( { index, true, game.imageSource } );
       if ( !game.videoSource.isEmpty() )
@@ -255,8 +274,8 @@ TargetChanges collectChanges( const SystemPlan& aPlan, const Gamelist& aMaster, 
    return changes;
 }
 
-Result<> writeChanges( const TargetChanges& aChanges, Gamelist& aTarget, MasterSource& aSource, SystemReport& aReport,
-                       const Proceed& aProceed )
+Result<> writeChanges( const TargetChanges& aChanges, Gamelist& aTarget, MasterSource& aSource,
+                       SystemReport& aReport, const Proceed& aProceed )
 {
    if ( !aChanges.updates.isEmpty() ) {
       if ( const Result<> set = aTarget.setFields( aChanges.updates ); !set )
@@ -279,9 +298,11 @@ Result<> writeChanges( const TargetChanges& aChanges, Gamelist& aTarget, MasterS
          copy.source = path.value();
       }
 
-      const Result<MediaCopyReport> copied = aTarget.copyMedia( local, [&]( const MediaCopy& aCopy ) {
-         return aProceed( QStringLiteral( "%1: copying %2" ).arg( aReport.name, QFileInfo( aCopy.source ).fileName() ) );
-      } );
+      const Result<MediaCopyReport> copied =
+         aTarget.copyMedia( local, [&]( const MediaCopy& aCopy ) {
+            return aProceed( QStringLiteral( "%1: copying %2" )
+                                .arg( aReport.name, QFileInfo( aCopy.source ).fileName() ) );
+         } );
       releaseAll();
       if ( !copied )
          return copied;
@@ -295,8 +316,8 @@ Result<> writeChanges( const TargetChanges& aChanges, Gamelist& aTarget, MasterS
 
 GameFieldSet syncedFields()
 {
-   return gfName | gfGenre | gfRating | gfPlayers | gfDeveloper | gfPublisher | gfReleaseDate | gfDescription |
-          gfRegion;
+   return gfName | gfGenre | gfRating | gfPlayers | gfDeveloper | gfPublisher | gfReleaseDate |
+          gfDescription | gfRegion;
 }
 
 QVector<SystemPair> pairSystems( const QVector<SystemEntry>& aMaster, const QString& aTargetRoot )
@@ -305,10 +326,12 @@ QVector<SystemPair> pairSystems( const QVector<SystemEntry>& aMaster, const QStr
    applySystemMap( candidates );
    QVector<bool> taken( candidates.size(), false );
 
-   // Windows and Android folders differ in case (MAME vs mame) but are one folder on a folding volume.
-   const bool foldsCase = std::any_of( candidates.cbegin(), candidates.cend(), []( const SystemEntry& aCandidate ) {
-      return volumeFoldsCase( aCandidate.gamelistPath );
-   } );
+   // Windows and Android folders differ in case (MAME vs mame) but are one folder on a folding
+   // volume.
+   const bool foldsCase =
+      std::any_of( candidates.cbegin(), candidates.cend(), []( const SystemEntry& aCandidate ) {
+         return volumeFoldsCase( aCandidate.gamelistPath );
+      } );
 
    const auto claim = [&]( const auto& aMatches ) -> int {
       for ( int i = 0; i < candidates.size(); ++i ) {
@@ -324,7 +347,9 @@ QVector<SystemPair> pairSystems( const QVector<SystemEntry>& aMaster, const QStr
    QVector<int> found( aMaster.size(), -1 );
    for ( int i = 0; i < aMaster.size(); ++i ) {
       const QString& folder = aMaster.at( i ).folderName;
-      found[i] = claim( [&]( const SystemEntry& aTarget ) { return fileKey( aTarget.folderName, foldsCase ) == fileKey( folder, foldsCase ); } );
+      found[i] = claim( [&]( const SystemEntry& aTarget ) {
+         return fileKey( aTarget.folderName, foldsCase ) == fileKey( folder, foldsCase );
+      } );
    }
    for ( int i = 0; i < aMaster.size(); ++i ) {
       const SystemKind kind = aMaster.at( i ).kind;
@@ -338,13 +363,15 @@ QVector<SystemPair> pairSystems( const QVector<SystemEntry>& aMaster, const QStr
       SystemPair pair;
       pair.source = source;
       pair.targetExists = found[i] >= 0;
-      pair.target = found[i] >= 0 ? candidates.at( found[i] ) : systemAt( aTargetRoot, source.folderName );
+      pair.target =
+         found[i] >= 0 ? candidates.at( found[i] ) : systemAt( aTargetRoot, source.folderName );
       pairs.append( pair );
    }
    return pairs;
 }
 
-SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress, const MasterSource& aSource )
+SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress,
+                       const MasterSource& aSource )
 {
    SystemPlan plan;
    plan.pair = aPair;
@@ -371,7 +398,8 @@ SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress, c
 
    Gamelist target;  // stays empty when the target has no gamelist yet
    if ( aPair.targetExists ) {
-      if ( !proceed( QStringLiteral( "Reading the target's %1 gamelist" ).arg( aPair.target.folderName ) ) )
+      if ( !proceed( QStringLiteral( "Reading the target's %1 gamelist" )
+                        .arg( aPair.target.folderName ) ) )
          return plan;
       if ( const Result<> loaded = target.load( aPair.target, true ); !loaded ) {
          plan.problems << loaded.error();
@@ -396,7 +424,8 @@ SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress, c
 
       const QString key = romKey( master, source.physicalRomPath, foldsCase );
       const int targetIndex = targetKeys.value( key, -1 );
-      if ( const QString problem = rejection( source, seen.contains( key ), targetIndex >= 0 ); !problem.isEmpty() ) {
+      if ( const QString problem = rejection( source, seen.contains( key ), targetIndex >= 0 );
+           !problem.isEmpty() ) {
          plan.problems << problem;
          continue;
       }
@@ -406,7 +435,7 @@ SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress, c
 
       const SyncGame game = planGame( plan, aSource, master, target, i, targetIndex );
       if ( targetIndex < 0 || game.fields || !game.rom.files.isEmpty() ||
-                 !game.imageSource.isEmpty() || !game.videoSource.isEmpty() )
+           !game.imageSource.isEmpty() || !game.videoSource.isEmpty() )
          plan.games.append( game );
       else
          ++plan.unchanged;
@@ -430,7 +459,8 @@ bool SyncPlan::isEmpty() const
    return true;
 }
 
-SyncPlan planSync( const QVector<SystemEntry>& aMaster, const QString& aTargetRoot, const PlanProgress& aProgress )
+SyncPlan planSync( const QVector<SystemEntry>& aMaster, const QString& aTargetRoot,
+                   const PlanProgress& aProgress )
 {
    SyncPlan plan;
    const QVector<SystemPair> pairs = pairSystems( aMaster, aTargetRoot );
@@ -452,7 +482,8 @@ SyncPlan planSync( const QVector<SystemEntry>& aMaster, const QString& aTargetRo
    return plan;
 }
 
-SystemReport applySystem( const SystemPlan& aPlan, const SyncProgress& aProgress, MasterSource* aSource )
+SystemReport applySystem( const SystemPlan& aPlan, const SyncProgress& aProgress,
+                          MasterSource* aSource )
 {
    LocalSource local;
    MasterSource& source = aSource ? *aSource : local;
@@ -504,7 +535,8 @@ SystemReport applySystem( const SystemPlan& aPlan, const SyncProgress& aProgress
       return fail( added.error() );
 
    const TargetChanges changes = collectChanges( aPlan, master, target, added.value(), report );
-   if ( const Result<> written = writeChanges( changes, target, source, report, proceed ); !written )
+   if ( const Result<> written = writeChanges( changes, target, source, report, proceed );
+        !written )
       return fail( written.error() );
    return report;
 }
@@ -532,7 +564,7 @@ int syncStepCount( const SyncPlan& aPlan )
          continue;
       for ( const SyncGame& game : system.games )
          steps += ( system.copyRoms ? static_cast<int>( game.rom.files.size() ) : 0 ) +
-                         !game.imageSource.isEmpty() + !game.videoSource.isEmpty();
+                  !game.imageSource.isEmpty() + !game.videoSource.isEmpty();
       ++steps;
    }
    return steps;

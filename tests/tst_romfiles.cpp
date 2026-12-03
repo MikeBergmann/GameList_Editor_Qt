@@ -37,7 +37,8 @@ TEST( RomFiles, AnM3uListsItsCuesAndTheirTracksAndMissingFilesToo )
    writeFile( path + "/sub/Disc2.cue", "FILE Disc2.bin BINARY\n" );
 
    EXPECT_EQ( relativeTo( path, romParts( path + "/Game.m3u" ) ),
-              QStringList( { "Game.m3u", "Disc1.cue", "sub/Disc2.cue", "Disc1.bin", "gone.bin", "sub/Disc2.bin" } ) );
+              QStringList( { "Game.m3u", "Disc1.cue", "sub/Disc2.cue", "Disc1.bin", "gone.bin",
+                             "sub/Disc2.bin" } ) );
 }
 
 TEST( RomFiles, ASheetNamingItselfOrAnotherSheetBackIsListedOnce )
@@ -47,7 +48,8 @@ TEST( RomFiles, ASheetNamingItselfOrAnotherSheetBackIsListedOnce )
    writeFile( path + "/A.m3u", "B.m3u\nA.m3u\n" );
    writeFile( path + "/B.m3u", "A.m3u\n" );
 
-   EXPECT_EQ( relativeTo( path, romParts( path + "/A.m3u" ) ), QStringList( { "A.m3u", "B.m3u" } ) );
+   EXPECT_EQ( relativeTo( path, romParts( path + "/A.m3u" ) ),
+              QStringList( { "A.m3u", "B.m3u" } ) );
 }
 
 TEST( RomFiles, AGdiNamesItsTracksQuotedOrNot )
@@ -64,13 +66,15 @@ TEST( RomFiles, ExclusiveTracksSkipsWhatAnotherListedRomNeedsAndWhatLiesOutsideT
 {
    QTemporaryDir dir;
    const QString path = dir.path();
-   writeFile( path + "/roms/A.cue", "FILE Shared.bin BINARY\nFILE OnlyA.bin BINARY\nFILE ../out.bin BINARY\n" );
+   writeFile( path + "/roms/A.cue",
+              "FILE Shared.bin BINARY\nFILE OnlyA.bin BINARY\nFILE ../out.bin BINARY\n" );
    writeFile( path + "/roms/B.cue", "FILE Shared.bin BINARY\n" );
    writeFile( path + "/roms/Shared.bin", "s" );
    writeFile( path + "/roms/OnlyA.bin", "a" );
    writeFile( path + "/out.bin", "o" );
 
    const QStringList listed{ path + "/roms/B.cue" };
-   EXPECT_EQ( relativeTo( path, exclusiveTracks( path + "/roms/A.cue", listed, path + "/roms", false ) ),
+   EXPECT_EQ( relativeTo( path,
+                          exclusiveTracks( path + "/roms/A.cue", listed, path + "/roms", false ) ),
               QStringList( { "roms/OnlyA.bin" } ) );
 }

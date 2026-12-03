@@ -4,10 +4,10 @@
 
 ScrapeImageProvider::ScrapeImageProvider( const ScrapeController* aController )
    : QQuickImageProvider( QQuickImageProvider::Image ), FController( aController )
-{
-}
+{}
 
-QImage ScrapeImageProvider::requestImage( const QString& aId, QSize* aSize, const QSize& aRequestedSize )
+QImage ScrapeImageProvider::requestImage( const QString& aId, QSize* aSize,
+                                          const QSize& aRequestedSize )
 {
    const QImage source = FController->picture( aId.section( QLatin1Char( '/' ), 1 ).toInt() );
 
@@ -18,9 +18,10 @@ QImage ScrapeImageProvider::requestImage( const QString& aId, QSize* aSize, cons
    if ( target.height() <= 0 )
       target.setHeight( source.height() );
 
-   const QImage result = source.isNull() || ( target.width() >= source.width() && target.height() >= source.height() )
-                            ? source
-                            : source.scaled( target, Qt::KeepAspectRatio, Qt::SmoothTransformation );
+   const QImage result =
+      source.isNull() || ( target.width() >= source.width() && target.height() >= source.height() )
+         ? source
+         : source.scaled( target, Qt::KeepAspectRatio, Qt::SmoothTransformation );
    if ( aSize )
       *aSize = result.size();
    return result;

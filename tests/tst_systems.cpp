@@ -37,9 +37,11 @@ TEST( RomDirOf, IsTheGamelistFolderUnlessTheSystemNamesAnotherRomFolder )
    QTemporaryDir dir;
    const QString root = QDir( dir.path() ).absolutePath();
 
-   EXPECT_EQ( romDirOf( SystemEntry( QStringLiteral( "snes" ), skOther, root + QStringLiteral( "/snes/gamelist.xml" ) ) ),
+   EXPECT_EQ( romDirOf( SystemEntry( QStringLiteral( "snes" ), skOther,
+                                     root + QStringLiteral( "/snes/gamelist.xml" ) ) ),
               root + QStringLiteral( "/snes" ) );
-   EXPECT_EQ( romDirOf( SystemEntry( QStringLiteral( "snes" ), skOther, root + QStringLiteral( "/gl/snes/gamelist.xml" ),
+   EXPECT_EQ( romDirOf( SystemEntry( QStringLiteral( "snes" ), skOther,
+                                     root + QStringLiteral( "/gl/snes/gamelist.xml" ),
                                      root + QStringLiteral( "/roms/../roms/snes" ) ) ),
               root + QStringLiteral( "/roms/snes" ) );
 }
@@ -54,7 +56,8 @@ TEST( ScanEsde, SettingsWithSeveralRootsGiveTheRomFolderAndSkipSystemsWithoutGam
 
    ASSERT_EQ( systems.size(), 1 );
    EXPECT_EQ( systems.at( 0 ).folderName, QStringLiteral( "snes" ) );
-   EXPECT_EQ( systems.at( 0 ).gamelistPath, esde.appData + QStringLiteral( "/gamelists/snes/gamelist.xml" ) );
+   EXPECT_EQ( systems.at( 0 ).gamelistPath,
+              esde.appData + QStringLiteral( "/gamelists/snes/gamelist.xml" ) );
    EXPECT_EQ( systems.at( 0 ).romDir, esde.dir.filePath( QStringLiteral( "games/snes" ) ) );
 }
 
@@ -86,7 +89,8 @@ TEST( ScanEsde, MediaIsInDownloadedMediaUnlessTheSettingsNameAnotherFolder )
               plain.appData + QStringLiteral( "/downloaded_media/snes" ) );
 
    EsdeFolder moved( "<string name=\"MediaDirectory\" value=\"%ESPATH%/art\" />\n" );
-   EXPECT_EQ( scanSystems( moved.appData ).at( 0 ).mediaDir, moved.dir.filePath( QStringLiteral( "art/snes" ) ) );
+   EXPECT_EQ( scanSystems( moved.appData ).at( 0 ).mediaDir,
+              moved.dir.filePath( QStringLiteral( "art/snes" ) ) );
 }
 
 TEST( ScanEsde, ALegacyRootHasNoSeparateRomOrMediaDir )
@@ -133,7 +137,8 @@ TEST( CreateGamelist, WritesAnEmptyListThatLoadsOnlyWhenAskedAndTakesGames )
    const SystemEntry entry = systemAt( fixture.dir.path(), QStringLiteral( "gb" ) );
 
    ASSERT_TRUE( createGamelist( entry.gamelistPath ) );
-   EXPECT_FALSE( createGamelist( entry.gamelistPath ) ) << "an existing file must not be overwritten";
+   EXPECT_FALSE( createGamelist( entry.gamelistPath ) )
+      << "an existing file must not be overwritten";
 
    Gamelist list;
    EXPECT_FALSE( list.load( entry ) ) << "the editor keeps refusing an empty list";
@@ -141,7 +146,8 @@ TEST( CreateGamelist, WritesAnEmptyListThatLoadsOnlyWhenAskedAndTakesGames )
    EXPECT_EQ( list.count(), 0 );
 
    writeFile( fixture.dir.filePath( QStringLiteral( "gb/Tetris.gb" ) ), "rom" );
-   const Result<int> added = list.addGames( { fixture.dir.filePath( QStringLiteral( "gb/Tetris.gb" ) ) } );
+   const Result<int> added =
+      list.addGames( { fixture.dir.filePath( QStringLiteral( "gb/Tetris.gb" ) ) } );
    ASSERT_TRUE( added );
    EXPECT_EQ( added.value(), 1 );
 
@@ -166,8 +172,8 @@ TEST_F( SystemMap, ASystemTheTablesKnowIsNeverRemapped )
 {
    setSystemMapping( QStringLiteral( "snes" ), skAM );
 
-   QVector<SystemEntry> systems{ { QStringLiteral( "snes" ), systemKindFromFolder( QStringLiteral( "snes" ) ),
-                                   QString() } };
+   QVector<SystemEntry> systems{ { QStringLiteral( "snes" ),
+                                   systemKindFromFolder( QStringLiteral( "snes" ) ), QString() } };
    const SystemKind before = systems[0].kind;
    applySystemMap( systems );
 
@@ -211,7 +217,8 @@ TEST( SystemDisplayName, ShowsTheTableNameAndTheFolderOnlyWhenItDiffers )
    EXPECT_EQ( systemDisplayName( { QStringLiteral( "mystery" ), skOther, QString() }, false ),
               QStringLiteral( "mystery" ) );
 
-   const QString plain = systemDisplayName( { QLatin1String( systemInfo( skAM ).folder ), skAM, QString() }, false );
+   const QString plain =
+      systemDisplayName( { QLatin1String( systemInfo( skAM ).folder ), skAM, QString() }, false );
    EXPECT_EQ( plain, QLatin1String( systemInfo( skAM ).name ) );
    EXPECT_EQ( systemDisplayName( { QStringLiteral( "amiga500" ), skAM, QString() }, false ),
               plain + QStringLiteral( " (amiga500)" ) );
@@ -219,8 +226,10 @@ TEST( SystemDisplayName, ShowsTheTableNameAndTheFolderOnlyWhenItDiffers )
 
 TEST( SystemDisplayName, GenesisRenamesOnlyTheMegaDrive )
 {
-   const SystemEntry megaDrive{ QLatin1String( systemInfo( skMegaDrive ).folder ), skMegaDrive, QString() };
-   EXPECT_EQ( systemDisplayName( megaDrive, false ), QLatin1String( systemInfo( skMegaDrive ).name ) );
+   const SystemEntry megaDrive{ QLatin1String( systemInfo( skMegaDrive ).folder ), skMegaDrive,
+                                QString() };
+   EXPECT_EQ( systemDisplayName( megaDrive, false ),
+              QLatin1String( systemInfo( skMegaDrive ).name ) );
    EXPECT_EQ( systemDisplayName( megaDrive, true ), QLatin1String( systemInfo( skGenesis ).name ) );
 }
 

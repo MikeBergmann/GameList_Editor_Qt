@@ -269,8 +269,8 @@ Result<> LaunchBoxDb::loadMetadata( QIODevice& aDevice, const QString& aPlatform
       const bool isAlt = aXml.name() == QLatin1String( "GameAlternateName" );
       if ( !isAlt && aXml.name() != QLatin1String( "GameImage" ) )
          return false;
-      const Fields f = readFields(
-         aXml, { "DatabaseID", "AlternateName", "FileName", "Type", "Region" } );
+      const Fields f =
+         readFields( aXml, { "DatabaseID", "AlternateName", "FileName", "Type", "Region" } );
       const auto it = byId.constFind( f.value( QStringLiteral( "DatabaseID" ) ) );
       if ( it == byId.constEnd() )
          return true;
@@ -340,9 +340,8 @@ Result<> LaunchBoxDb::loadDump( const QString& aMetadata, const QString& aFiles,
       return aRead( file );
    };
 
-   if ( const Result<> ok = load( aMetadata, [&]( QIODevice& aIn ) {
-                                     return loadMetadata( aIn, aPlatform );
-                                  } );
+   if ( const Result<> ok =
+           load( aMetadata, [&]( QIODevice& aIn ) { return loadMetadata( aIn, aPlatform ); } );
         !ok )
       return ok;
    // Only Arcade needs the ROM-name tables; everywhere else they add nothing.
@@ -459,9 +458,10 @@ ScrapedInfo LaunchBoxDb::toInfo( const Entry& aGame, const LaunchBoxQuery& aQuer
    const QStringList regions = regionPreference( aQuery.region, aQuery.romName );
 
    for ( const QString& region : regions ) {
-      const auto alt = std::find_if( aGame.alts.cbegin(), aGame.alts.cend(), [&]( const Alt& aAlt ) {
-         return !aAlt.name.isEmpty() && sameText( aAlt.region, region );
-      } );
+      const auto alt =
+         std::find_if( aGame.alts.cbegin(), aGame.alts.cend(), [&]( const Alt& aAlt ) {
+            return !aAlt.name.isEmpty() && sameText( aAlt.region, region );
+         } );
       if ( alt != aGame.alts.cend() ) {
          info.name = alt->name;
          info.region = alt->region;

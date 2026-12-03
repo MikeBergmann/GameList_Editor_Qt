@@ -138,8 +138,9 @@ TEST( MediaOps, UnlinkedMediaAlsoFindsFullRomNamesInPlainImagesAndVideosFolders 
       if ( link.index != 2 )
          continue;
       ( link.isImage ? image : video ) = true;
-      EXPECT_TRUE( link.path.contains( link.isImage ? QStringLiteral( "/images/Vanished.zip.png" )
-                                                    : QStringLiteral( "/videos/Vanished.zip.mp4" ) ) );
+      EXPECT_TRUE( link.path.contains( link.isImage
+                                          ? QStringLiteral( "/images/Vanished.zip.png" )
+                                          : QStringLiteral( "/videos/Vanished.zip.mp4" ) ) );
    }
    EXPECT_TRUE( image );
    EXPECT_TRUE( video );
@@ -202,8 +203,8 @@ TEST( MediaOps, OversizedImagesAreFoundOncePerFile )
 }
 
 // What a failed link or rename must leave behind: the game, and the DOM, as they were.
-void expectLinksAre( const Gamelist& aList, int aIndex, const Game& aBefore, const QString& aImageDom,
-                     const QString& aVideoDom )
+void expectLinksAre( const Gamelist& aList, int aIndex, const Game& aBefore,
+                     const QString& aImageDom, const QString& aVideoDom )
 {
    const Game& game = aList.at( aIndex );
    EXPECT_EQ( game.imagePath, aBefore.imagePath );
@@ -248,7 +249,8 @@ TEST( MediaOps, RenameMediaFailedSaveRenamesTheFilesBack )
 {
    Fixture fixture;
    const QString renamed = fixture.path( "snes/media/images/Renamed.jpg" );
-   writeFile( fixture.path( "snes/media/images/Sonic.png" ), "png" );  // game 0's link, in its own case
+   writeFile( fixture.path( "snes/media/images/Sonic.png" ),
+              "png" );  // game 0's link, in its own case
    writeFile( renamed, "jpg" );
 
    Gamelist list;

@@ -8,8 +8,8 @@
 #include <QFileInfo>
 #include <QStorageInfo>
 
-RomCopyPlan planRomCopy( const QString& aSourceDir, const QString& aTargetDir, const QString& aRomLink,
-                         const MasterSource& aSource )
+RomCopyPlan planRomCopy( const QString& aSourceDir, const QString& aTargetDir,
+                         const QString& aRomLink, const MasterSource& aSource )
 {
    RomCopyPlan plan;
    const QDir source( aSourceDir );
@@ -22,7 +22,8 @@ RomCopyPlan planRomCopy( const QString& aSourceDir, const QString& aTargetDir, c
       }
 
       if ( info.isDir() ) {
-         plan.problems << QStringLiteral( "%1 is a folder ROM; folder ROMs are not copied." ).arg( path );
+         plan.problems
+            << QStringLiteral( "%1 is a folder ROM; folder ROMs are not copied." ).arg( path );
          continue;
       }
 
@@ -53,16 +54,18 @@ Result<> copyRomFiles( const QVector<RomFile>& aFiles, const RomProgress& aProgr
       if ( !QDir().mkpath( folder ) )
          return Error{ QStringLiteral( "Cannot create %1." ).arg( folder ) };
 
-      const Result<QString> swapped = stageAndSwap(
-         file.target, QStringLiteral( "Cannot copy %1 to %2." ).arg( file.source, file.target ),
-         [&]( const QString& aStaged ) {
-            if ( !QFile::copy( file.source, aStaged ) )
-               return false;
-            // A ROM unchanged on the master keeps the same time on every device.
-            if ( QFile stamped( aStaged ); stamped.open( QIODevice::ReadWrite ) )
-               stamped.setFileTime( QFileInfo( file.source ).lastModified(), QFileDevice::FileModificationTime );
-            return true;
-         } );
+      const Result<QString> swapped =
+         stageAndSwap( file.target,
+                       QStringLiteral( "Cannot copy %1 to %2." ).arg( file.source, file.target ),
+                       [&]( const QString& aStaged ) {
+                          if ( !QFile::copy( file.source, aStaged ) )
+                             return false;
+                          // A ROM unchanged on the master keeps the same time on every device.
+                          if ( QFile stamped( aStaged ); stamped.open( QIODevice::ReadWrite ) )
+                             stamped.setFileTime( QFileInfo( file.source ).lastModified(),
+                                                  QFileDevice::FileModificationTime );
+                          return true;
+                       } );
       if ( !swapped )
          return swapped;
       if ( !swapped.value().isEmpty() )

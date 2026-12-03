@@ -32,10 +32,12 @@ public:
 
    // Writes file aFile of the n-th system's snapshot to aDestination, which must come out
    // aExpectedSize long. A failed download leaves no file.
-   Result<> download( int aSystem, int aFile, const QString& aDestination, qint64 aExpectedSize ) const;
+   Result<> download( int aSystem, int aFile, const QString& aDestination,
+                      qint64 aExpectedSize ) const;
 
 private:
-   Result<QByteArray> get( const QString& aPath, const QString& aSinkPath = {}, qint64 aExpectedSize = -1 ) const;
+   Result<QByteArray> get( const QString& aPath, const QString& aSinkPath = {},
+                           qint64 aExpectedSize = -1 ) const;
 
    QString FHost;
    quint16 FPort = 0;
@@ -56,4 +58,5 @@ struct RemotePlan
    SyncPlan plan;
 };
 
-RemotePlan planRemote( const ShareClient& aClient, const QString& aTargetRoot, const SyncProgress& aProgress );
+RemotePlan planRemote( const ShareClient& aClient, const QString& aTargetRoot,
+                       const SyncProgress& aProgress );

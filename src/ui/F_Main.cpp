@@ -67,9 +67,9 @@ void Frm_Editor::buildMenu()
 {
    QMenu* file = menuBar()->addMenu( QStringLiteral( "File" ) );
    file->addAction( QStringLiteral( "Choose folder..." ), QKeySequence::Open, this,
-                     [this] { BuildSystemsList(); } );
-   Mnu_Reload = file->addAction( QStringLiteral( "Reload Systems" ), QKeySequence::Refresh,
-                                  this, [this] { BuildSystemsList( true ); } );
+                    [this] { BuildSystemsList(); } );
+   Mnu_Reload = file->addAction( QStringLiteral( "Reload Systems" ), QKeySequence::Refresh, this,
+                                 [this] { BuildSystemsList( true ); } );
    Mnu_Reload->setEnabled( false );
    file->addSeparator();
    file->addAction( QStringLiteral( "Quit" ), QKeySequence::Quit, this, &Frm_Editor::close );
@@ -106,16 +106,20 @@ void Frm_Editor::buildMenu()
       return action;
    };
    // A SystemAction is a free function, so it goes through runAction.
-   const auto command = [this]( SystemAction aAction ) { return [this, aAction] { runAction( aAction ); }; };
+   const auto command = [this]( SystemAction aAction ) {
+      return [this, aAction] { runAction( aAction ); };
+   };
    addSystemAction( QStringLiteral( "Add missing ROMs..." ), command( &addMissingRoms ) );
    addSystemAction( QStringLiteral( "Link existing media..." ), command( &linkExistingMedia ) );
-   addSystemAction( QStringLiteral( "Rename media after ROMs..." ), command( &renameMediaAfterRoms ) );
+   addSystemAction( QStringLiteral( "Rename media after ROMs..." ),
+                    command( &renameMediaAfterRoms ) );
    addSystemAction( QStringLiteral( "Shrink large pictures..." ), command( &shrinkLargeImages ) );
    addSystemAction( QStringLiteral( "Set system type..." ), &Frm_Editor::setSystemType );
    system->addSeparator();
    addSystemAction( QStringLiteral( "Delete orphans from gamelist..." ), command( &deleteOrphans ) )
       ->setToolTip( QStringLiteral( "Remove games whose ROM no longer exists from gamelist.xml" ) );
-   addSystemAction( QStringLiteral( "Delete duplicates from gamelist..." ), command( &deleteDuplicates ) )
+   addSystemAction( QStringLiteral( "Delete duplicates from gamelist..." ),
+                    command( &deleteDuplicates ) )
       ->setToolTip( QStringLiteral( "Remove games listed more than once from gamelist.xml" ) );
    system->addSeparator();
    addSystemAction( QStringLiteral( "Export games list to txt file..." ), [this] {
@@ -134,11 +138,15 @@ void Frm_Editor::buildMenu()
    const auto flag = [this]( int GameFields::*aFlag, GameField aField, int aValue ) {
       return [this, aFlag, aField, aValue] { setSelectionFlag( aFlag, aField, aValue ); };
    };
-   addSelectionAction( QStringLiteral( "Add to Favorites" ), flag( &GameFields::favorite, gfFavorite, 1 ) );
-   addSelectionAction( QStringLiteral( "Remove from Favorites" ), flag( &GameFields::favorite, gfFavorite, 0 ) );
+   addSelectionAction( QStringLiteral( "Add to Favorites" ),
+                       flag( &GameFields::favorite, gfFavorite, 1 ) );
+   addSelectionAction( QStringLiteral( "Remove from Favorites" ),
+                       flag( &GameFields::favorite, gfFavorite, 0 ) );
    selection->addSeparator();
-   addSelectionAction( QStringLiteral( "Add to Hidden" ), flag( &GameFields::hidden, gfHidden, 1 ) );
-   addSelectionAction( QStringLiteral( "Remove from Hidden" ), flag( &GameFields::hidden, gfHidden, 0 ) );
+   addSelectionAction( QStringLiteral( "Add to Hidden" ),
+                       flag( &GameFields::hidden, gfHidden, 1 ) );
+   addSelectionAction( QStringLiteral( "Remove from Hidden" ),
+                       flag( &GameFields::hidden, gfHidden, 0 ) );
    selection->addSeparator();
    addSelectionAction( QStringLiteral( "Advanced name editor" ), &Frm_Editor::editSelectedNames );
    // Checked when the menu opens, so no selection signal has to keep them current.
@@ -153,19 +161,22 @@ void Frm_Editor::buildMenu()
 
    general->setToolTipsVisible( true );
    Mnu_GodMode = addOption( general, QStringLiteral( "Enable God Mode" ), Cst_IniGodMode, false );
-   Mnu_GodMode->setToolTip( QStringLiteral( "Adds a Delete button. You choose whether the picture, video and "
-                                            "ROM go to the trash too (deleted where there is no trash)." ) );
+   Mnu_GodMode->setToolTip(
+      QStringLiteral( "Adds a Delete button. You choose whether the picture, video and "
+                      "ROM go to the trash too (deleted where there is no trash)." ) );
    Mnu_DeleteWoPrompt =
       addOption( general, QStringLiteral( "Delete without prompt" ), Cst_IniDelWoPrompt, false );
    Mnu_DeleteWoPrompt->setToolTip(
       QStringLiteral( "Delete without asking; the files go to the trash too. Use with caution." ) );
    Mnu_AutoHash = addOption( general, QStringLiteral( "Auto Hash" ), Cst_IniAutoHash, false );
-   Mnu_AutoHash->setToolTip(
-      QStringLiteral( "Hash the file when you click More Infos, instead of asking. Slow on large ROMs." ) );
+   Mnu_AutoHash->setToolTip( QStringLiteral(
+      "Hash the file when you click More Infos, instead of asking. Slow on large ROMs." ) );
    Mnu_ShowTips = addOption( general, QStringLiteral( "Show tips at start" ), Cst_ShowTips, true );
    Mnu_ShowTips->setToolTip( QStringLiteral( "Show the tips window when the application starts" ) );
-   Mnu_Genesis = addOption( general, QStringLiteral( "Use Genesis logo" ), Cst_IniGenesisLogo, false );
-   Mnu_Genesis->setToolTip( QStringLiteral( "Use the Genesis logo and name instead of MegaDrive" ) );
+   Mnu_Genesis =
+      addOption( general, QStringLiteral( "Use Genesis logo" ), Cst_IniGenesisLogo, false );
+   Mnu_Genesis->setToolTip(
+      QStringLiteral( "Use the Genesis logo and name instead of MegaDrive" ) );
    Mnu_AutoplayVideo =
       addOption( general, QStringLiteral( "Autoplay video" ), Cst_IniAutoplayVideo, false );
 
@@ -226,7 +237,8 @@ QWidget* Frm_Editor::buildListColumn( QWidget* aParent )
    Cbx_Filter = new QComboBox( column );
    Cbx_Filter->setObjectName( QStringLiteral( "Cbx_Filter" ) );
    for ( int category = 0; category < static_cast<int>( FilterCategory::Count ); ++category )
-      Cbx_Filter->addItem( QLatin1String( filterCategoryName( static_cast<FilterCategory>( category ) ) ),
+      Cbx_Filter->addItem( QLatin1String(
+                              filterCategoryName( static_cast<FilterCategory>( category ) ) ),
                            category );
    Cbx_Filter->setEnabled( false );
    choices->addRow( QStringLiteral( "Select your filter" ), Cbx_Filter );
@@ -377,7 +389,8 @@ void Frm_Editor::onGenesisToggled()
    const int item =
       findSystemItem( []( const SystemEntry& aSystem ) { return aSystem.kind == skMegaDrive; } );
    if ( item >= 0 )
-      Cbx_Systems->setItemText( item, systemDisplayName( systemAt( item ), Mnu_Genesis->isChecked() ) );
+      Cbx_Systems->setItemText( item,
+                                systemDisplayName( systemAt( item ), Mnu_Genesis->isChecked() ) );
 
    if ( Cbx_Systems->currentIndex() >= 0 )
       LoadSystemLogo( systemAt( Cbx_Systems->currentIndex() ).kind );
@@ -514,7 +527,9 @@ void Frm_Editor::BuildSystemsList( bool aReload )
    }
 
    const QString root = QFileDialog::getExistingDirectory(
-      this, QStringLiteral( "Select the folder that holds your system folders (or the ES-DE folder)" ), start );
+      this,
+      QStringLiteral( "Select the folder that holds your system folders (or the ES-DE folder)" ),
+      start );
    if ( root.isEmpty() )
       return;
 
@@ -570,8 +585,8 @@ void Frm_Editor::Cbx_SystemsChange()
       // Put the combo back on the system the edit belongs to.
       const QSignalBlocker blocked( Cbx_Systems );
       const QString path = FGamelist.system().gamelistPath;
-      const int item =
-         findSystemItem( [&path]( const SystemEntry& aSystem ) { return aSystem.gamelistPath == path; } );
+      const int item = findSystemItem(
+         [&path]( const SystemEntry& aSystem ) { return aSystem.gamelistPath == path; } );
       if ( item >= 0 )
          Cbx_Systems->setCurrentIndex( item );
       return;
@@ -633,8 +648,9 @@ void Frm_Editor::bindGamelist( Gamelist* aGamelist )
    FEditPanel->setGamelist( aGamelist );
    FScrapePanel->setGamelist( aGamelist );
 
-   setWindowTitle( aGamelist && aGamelist->conventionalMedia() ? QStringLiteral( "GameList Editor Qt - ES-DE" )
-                                                               : QStringLiteral( "GameList Editor Qt" ) );
+   setWindowTitle( aGamelist && aGamelist->conventionalMedia()
+                      ? QStringLiteral( "GameList Editor Qt - ES-DE" )
+                      : QStringLiteral( "GameList Editor Qt" ) );
 }
 
 void Frm_Editor::runAction( SystemAction aAction )
@@ -689,8 +705,7 @@ void Frm_Editor::LoadSystemLogo( SystemKind aKind )
    const SystemKind kind = ( aKind == skMegaDrive && Mnu_Genesis->isChecked() ) ? skGenesis : aKind;
 
    // A missing logo file just clears the label.
-   if ( !FSystemLogo.load( Cst_LogoPicsFolder +
-                           QLatin1String( systemInfo( kind ).logo ) ) ) {
+   if ( !FSystemLogo.load( Cst_LogoPicsFolder + QLatin1String( systemInfo( kind ).logo ) ) ) {
       clearSystemLogo();
       return;
    }

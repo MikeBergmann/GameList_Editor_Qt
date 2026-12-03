@@ -11,7 +11,8 @@
 #include <QVector>
 
 // Offline lookup in LaunchBox's metadata dump (Metadata.xml, Files.xml, Mame.xml), for one
-// platform at a time. Reads plain XML from a seekable device; downloading and unzipping are not here.
+// platform at a time. Reads plain XML from a seekable device; downloading and unzipping are not
+// here.
 
 // Both sides of a name match go through this: tags dropped, accents and punctuation folded.
 QString launchBoxNameKey( const QString& aName );

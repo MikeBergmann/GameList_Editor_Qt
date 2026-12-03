@@ -103,7 +103,8 @@ TEST( GameEditPanel, DeleteGameNeedsGodModeAndDropsUnsavedEdits )
 
    panel.edit( "Edt_Genre" )->setText( QStringLiteral( "Platformer" ) );
    int deleted = -1;
-   QObject::connect( &panel.panel, &GameEditPanel::gameDeleted, [&]( int aIndex ) { deleted = aIndex; } );
+   QObject::connect( &panel.panel, &GameEditPanel::gameDeleted,
+                     [&]( int aIndex ) { deleted = aIndex; } );
 
    panel.button( "Btn_DeleteGame" )->click();
 
@@ -226,12 +227,30 @@ TEST( GameEditPanel, TheDeleteMediaButtonsFollowWhatTheGameHas )
 TEST( GameEditPanel, TabFollowsTheScreenNotTheCreationOrder )
 {
    Panel panel;
-   const QStringList expected = {
-      "Edt_Name", "Edt_RomPath", "Edt_ReleaseDate", "Edt_Genre", "Edt_Region", "Edt_NbPlayers",
-      "Edt_Rating", "Edt_Developer", "Edt_Publisher", "Cbx_KidGame", "Cbx_Hidden",
-      "Cbx_Favorite", "Btn_PlayVideo", "Chk_MuteVideo", "Btn_ChangeImage", "Btn_RemovePicture",
-      "Btn_ChangeVideo", "Btn_RemoveVideo", "Btn_SetDefaultPicture", "Btn_ChangeAll",
-      "Mmo_Description", "Btn_MoreInfos", "Btn_DeleteGame", "Btn_SaveChanges" };
+   const QStringList expected = { "Edt_Name",
+                                  "Edt_RomPath",
+                                  "Edt_ReleaseDate",
+                                  "Edt_Genre",
+                                  "Edt_Region",
+                                  "Edt_NbPlayers",
+                                  "Edt_Rating",
+                                  "Edt_Developer",
+                                  "Edt_Publisher",
+                                  "Cbx_KidGame",
+                                  "Cbx_Hidden",
+                                  "Cbx_Favorite",
+                                  "Btn_PlayVideo",
+                                  "Chk_MuteVideo",
+                                  "Btn_ChangeImage",
+                                  "Btn_RemovePicture",
+                                  "Btn_ChangeVideo",
+                                  "Btn_RemoveVideo",
+                                  "Btn_SetDefaultPicture",
+                                  "Btn_ChangeAll",
+                                  "Mmo_Description",
+                                  "Btn_MoreInfos",
+                                  "Btn_DeleteGame",
+                                  "Btn_SaveChanges" };
 
    QStringList chain;
    QWidget* const first = panel.edit( "Edt_Name" );

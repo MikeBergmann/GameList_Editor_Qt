@@ -79,7 +79,8 @@ TEST( ImageOps, ShrinkImagesTalliesTheBatchAndGoesOnPastAFailure )
    EXPECT_EQ( report.shrunk, 2 );
    ASSERT_EQ( report.problems.size(), 1 );
    EXPECT_TRUE( report.problems.first().contains( QStringLiteral( "junk.png" ) ) );
-   EXPECT_EQ( report.saved, ( size - QFileInfo( first ).size() ) + ( size - QFileInfo( last ).size() ) );
+   EXPECT_EQ( report.saved,
+              ( size - QFileInfo( first ).size() ) + ( size - QFileInfo( last ).size() ) );
    EXPECT_GT( report.saved, 0 );
 
    const ShrinkReport stopped = shrinkImages( batch, limit, []( int aDone ) { return aDone < 1; } );

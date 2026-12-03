@@ -22,11 +22,13 @@ void LibraryController::rebuildItems()
 
    FSystemItems.clear();
    for ( const SystemEntry& system : std::as_const( FSystems ) ) {
-      const SystemKind logoKind = ( system.kind == skMegaDrive && genesis ) ? skGenesis : system.kind;
-      FSystemItems.append( QVariantMap{
-         { QStringLiteral( "name" ), systemDisplayName( system, genesis ) },
-         { QStringLiteral( "logo" ), QStringLiteral( "qrc" ) + Cst_LogoPicsFolder + QLatin1String( systemInfo( logoKind ).logo ) },
-         { QStringLiteral( "folder" ), system.folderName } } );
+      const SystemKind logoKind =
+         ( system.kind == skMegaDrive && genesis ) ? skGenesis : system.kind;
+      FSystemItems.append(
+         QVariantMap{ { QStringLiteral( "name" ), systemDisplayName( system, genesis ) },
+                      { QStringLiteral( "logo" ), QStringLiteral( "qrc" ) + Cst_LogoPicsFolder +
+                                                     QLatin1String( systemInfo( logoKind ).logo ) },
+                      { QStringLiteral( "folder" ), system.folderName } } );
    }
 }
 
@@ -40,8 +42,8 @@ QStringList LibraryController::kindLabels() const
 
 bool LibraryController::canSetKind( int aSystem ) const
 {
-   return aSystem >= 0 && aSystem < FSystems.size()
-          && systemKindFromFolder( FSystems.at( aSystem ).folderName ) == skOther;
+   return aSystem >= 0 && aSystem < FSystems.size() &&
+          systemKindFromFolder( FSystems.at( aSystem ).folderName ) == skOther;
 }
 
 int LibraryController::kindChoice( int aSystem ) const

@@ -22,7 +22,8 @@ public:
    // Writes the file at aIndex of the snapshot to aDestination.
    using Fetcher = std::function<Result<>( int aIndex, const QString& aDestination )>;
 
-   static Result<std::shared_ptr<SnapshotSource>> open( const SystemSnapshot& aSnapshot, const Fetcher& aFetch );
+   static Result<std::shared_ptr<SnapshotSource>> open( const SystemSnapshot& aSnapshot,
+                                                        const Fetcher& aFetch );
 
    // The entry to plan from: pair it with a target and the plan reads the mirror.
    const SystemEntry& system() const { return FSystem; }

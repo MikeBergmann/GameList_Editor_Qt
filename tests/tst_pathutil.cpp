@@ -52,17 +52,23 @@ TEST( PathUtil, DiscardFileRemovesTheFileAndReportsAMissingOne )
 
 TEST( PathUtil, FileKeyAndSameFileFoldCaseOnlyWhenAsked )
 {
-   EXPECT_EQ( fileKey( QStringLiteral( "/a/./Sonic.zip" ), false ), QStringLiteral( "/a/Sonic.zip" ) );
+   EXPECT_EQ( fileKey( QStringLiteral( "/a/./Sonic.zip" ), false ),
+              QStringLiteral( "/a/Sonic.zip" ) );
    EXPECT_EQ( fileKey( QStringLiteral( "/a/Sonic.zip" ), true ), QStringLiteral( "/a/sonic.zip" ) );
-   EXPECT_FALSE( sameFile( QStringLiteral( "/a/Sonic.zip" ), QStringLiteral( "/a/sonic.zip" ), false ) );
-   EXPECT_TRUE( sameFile( QStringLiteral( "/a/Sonic.zip" ), QStringLiteral( "/a/sonic.zip" ), true ) );
+   EXPECT_FALSE(
+      sameFile( QStringLiteral( "/a/Sonic.zip" ), QStringLiteral( "/a/sonic.zip" ), false ) );
+   EXPECT_TRUE(
+      sameFile( QStringLiteral( "/a/Sonic.zip" ), QStringLiteral( "/a/sonic.zip" ), true ) );
 }
 
 TEST( PathUtil, IsInsideDirIsTrueForDescendantsOnly )
 {
-   EXPECT_TRUE( isInsideDir( QStringLiteral( "/roms/pcenginecd" ), QStringLiteral( "/roms/pcenginecd/a/Game.cue" ) ) );
-   EXPECT_FALSE( isInsideDir( QStringLiteral( "/roms/pcenginecd" ), QStringLiteral( "/roms/Game.cue" ) ) );
-   EXPECT_FALSE( isInsideDir( QStringLiteral( "/roms/pcenginecd" ), QStringLiteral( "/roms/pcenginecd2/Game.cue" ) ) );
+   EXPECT_TRUE( isInsideDir( QStringLiteral( "/roms/pcenginecd" ),
+                             QStringLiteral( "/roms/pcenginecd/a/Game.cue" ) ) );
+   EXPECT_FALSE(
+      isInsideDir( QStringLiteral( "/roms/pcenginecd" ), QStringLiteral( "/roms/Game.cue" ) ) );
+   EXPECT_FALSE( isInsideDir( QStringLiteral( "/roms/pcenginecd" ),
+                              QStringLiteral( "/roms/pcenginecd2/Game.cue" ) ) );
 }
 
 TEST( PathUtil, SameLocationSeesThroughSpellingAndIsFalseForAPathThatIsNotThere )
@@ -71,9 +77,12 @@ TEST( PathUtil, SameLocationSeesThroughSpellingAndIsFalseForAPathThatIsNotThere 
    ASSERT_TRUE( QDir().mkpath( dir.filePath( QStringLiteral( "a" ) ) ) );
    ASSERT_TRUE( QDir().mkpath( dir.filePath( QStringLiteral( "b" ) ) ) );
 
-   EXPECT_TRUE( sameLocation( dir.filePath( QStringLiteral( "a" ) ), dir.filePath( QStringLiteral( "b/../a/" ) ) ) );
-   EXPECT_FALSE( sameLocation( dir.filePath( QStringLiteral( "a" ) ), dir.filePath( QStringLiteral( "b" ) ) ) );
-   EXPECT_FALSE( sameLocation( dir.filePath( QStringLiteral( "nope" ) ), dir.filePath( QStringLiteral( "nope" ) ) ) );
+   EXPECT_TRUE( sameLocation( dir.filePath( QStringLiteral( "a" ) ),
+                              dir.filePath( QStringLiteral( "b/../a/" ) ) ) );
+   EXPECT_FALSE( sameLocation( dir.filePath( QStringLiteral( "a" ) ),
+                               dir.filePath( QStringLiteral( "b" ) ) ) );
+   EXPECT_FALSE( sameLocation( dir.filePath( QStringLiteral( "nope" ) ),
+                               dir.filePath( QStringLiteral( "nope" ) ) ) );
 }
 
 // Uppercase hex: existing gamelists hold these already, and a

@@ -28,12 +28,14 @@ TEST( Snapshot, ListsTheFilesTheGamelistResolvesTo )
    ASSERT_NE( find( snapshot, QStringLiteral( "Sonic.zip" ) ), nullptr );
    EXPECT_EQ( find( snapshot, QStringLiteral( "Sonic.zip" ) )->kind, SnapshotFile::Rom );
    EXPECT_EQ( find( snapshot, QStringLiteral( "Sonic.zip" ) )->size, 3 );
-   EXPECT_EQ( find( snapshot, QStringLiteral( "Vanished.zip" ) ), nullptr ) << "a missing ROM is left out";
+   EXPECT_EQ( find( snapshot, QStringLiteral( "Vanished.zip" ) ), nullptr )
+      << "a missing ROM is left out";
    EXPECT_EQ( find( snapshot, QStringLiteral( "media/images/absent.png" ) ), nullptr );
 
    const SnapshotFile* video = find( snapshot, QStringLiteral( "media/videos/Sonic.mp4" ) );
    ASSERT_NE( video, nullptr );
-   EXPECT_EQ( video->md5, fileHash( fixture.path( "snes/media/videos/Sonic.mp4" ), QCryptographicHash::Md5 ) );
+   EXPECT_EQ( video->md5,
+              fileHash( fixture.path( "snes/media/videos/Sonic.mp4" ), QCryptographicHash::Md5 ) );
 }
 
 TEST( Snapshot, HashesRomsOnlyWhenAsked )
@@ -64,7 +66,8 @@ TEST( Snapshot, SurvivesJsonAndResolvesFilesByIndex )
    }
 
    EXPECT_TRUE( snapshotFilePath( fixture.snes, built, -1 ).isEmpty() );
-   EXPECT_TRUE( snapshotFilePath( fixture.snes, built, static_cast<int>( built.files.size() ) ).isEmpty() );
+   EXPECT_TRUE(
+      snapshotFilePath( fixture.snes, built, static_cast<int>( built.files.size() ) ).isEmpty() );
 }
 
 TEST( Snapshot, RejectsGarbage )

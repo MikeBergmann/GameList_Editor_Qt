@@ -33,7 +33,16 @@ class ActionsController : public QObject
    Q_PROPERTY( int total READ total NOTIFY busyChanged )
 
 public:
-   enum Action { AddRoms, LinkMedia, RenameMedia, ShrinkImages, DeleteOrphans, DeleteDuplicates, CleanBackups };
+   enum Action
+   {
+      AddRoms,
+      LinkMedia,
+      RenameMedia,
+      ShrinkImages,
+      DeleteOrphans,
+      DeleteDuplicates,
+      CleanBackups
+   };
    Q_ENUM( Action )
 
    // aGames, when given, is told to redraw after changes that keep the game list as it is.

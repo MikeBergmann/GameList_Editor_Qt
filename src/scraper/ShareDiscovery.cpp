@@ -48,7 +48,8 @@ void ShareAnnouncer::announce()
    if ( targets.isEmpty() ) {
       for ( const QNetworkInterface& iface : QNetworkInterface::allInterfaces() ) {
          const auto flags = iface.flags();
-         if ( !flags.testFlag( QNetworkInterface::IsUp ) || !flags.testFlag( QNetworkInterface::IsRunning ) ||
+         if ( !flags.testFlag( QNetworkInterface::IsUp ) ||
+              !flags.testFlag( QNetworkInterface::IsRunning ) ||
               flags.testFlag( QNetworkInterface::IsLoopBack ) )
             continue;
          for ( const QNetworkAddressEntry& entry : iface.addressEntries() ) {
@@ -71,7 +72,8 @@ ShareFinder::ShareFinder( QObject* aParent ) : QObject( aParent )
 Result<quint16> ShareFinder::start( quint16 aPort )
 {
    stop();
-   if ( !FSocket.bind( QHostAddress::AnyIPv4, aPort, QUdpSocket::ShareAddress | QUdpSocket::ReuseAddressHint ) )
+   if ( !FSocket.bind( QHostAddress::AnyIPv4, aPort,
+                       QUdpSocket::ShareAddress | QUdpSocket::ReuseAddressHint ) )
       return Error{ QStringLiteral( "Cannot listen for shares: %1" ).arg( FSocket.errorString() ) };
    FPruneTimer.start();
    return FSocket.localPort();
@@ -105,7 +107,8 @@ void ShareFinder::readDatagrams()
       const QNetworkDatagram datagram = FSocket.receiveDatagram( Cst_MaxDatagram );
       const QJsonObject packet = QJsonDocument::fromJson( datagram.data() ).object();
       const int port = packet.value( QStringLiteral( "port" ) ).toInt();
-      if ( packet.value( QStringLiteral( "gle" ) ).toInt() != Cst_Magic || port < 1 || port > 65535 )
+      if ( packet.value( QStringLiteral( "gle" ) ).toInt() != Cst_Magic || port < 1 ||
+           port > 65535 )
          continue;
 
       bool v4 = false;

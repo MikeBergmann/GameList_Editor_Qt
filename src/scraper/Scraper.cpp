@@ -75,7 +75,7 @@ Result<> parseData( const QByteArray& aXml, QDomDocument& aDoc )
 }  // namespace
 
 Result<ScrapedInfo> parseScrapeResponse( const QByteArray& aXml, const QSet<QString>& aMediaTypes,
-                                        bool aWantVideo, LangName aLanguage )
+                                         bool aWantVideo, LangName aLanguage )
 {
    QDomDocument doc;
    if ( const Result<> parsed = parseData( aXml, doc ); !parsed )
@@ -93,10 +93,9 @@ Result<ScrapedInfo> parseScrapeResponse( const QByteArray& aXml, const QSet<QStr
    // Name: keyed by region, not by language - "ss" is screenscraper's own
    // generic entry and is tried last.
    const QDomElement names = game.firstChildElement( Cst_NamesNode );
-   info.name =
-      pickLocalized( childDict( names, Cst_AttRegion ),
-                     { langStr, QLatin1String( Cst_CountryName[cnEu] ),
-                       QLatin1String( Cst_CountryName[cnWor] ), QStringLiteral( "ss" ) } );
+   info.name = pickLocalized( childDict( names, Cst_AttRegion ),
+                              { langStr, QLatin1String( Cst_CountryName[cnEu] ),
+                                QLatin1String( Cst_CountryName[cnWor] ), QStringLiteral( "ss" ) } );
 
    // Region: every region the game shipped in, joined for display.
    QStringList regionNames;
@@ -154,8 +153,7 @@ Result<ScrapedInfo> parseScrapeResponse( const QByteArray& aXml, const QSet<QStr
       if ( aWantVideo && type == Cst_MediaVideo ) {
          info.videoLink = media.text();
       } else if ( aMediaTypes.contains( type ) ) {
-         info.pictures.append(
-            { media.attribute( Cst_AttFormat ), media.text() } );
+         info.pictures.append( { media.attribute( Cst_AttFormat ), media.text() } );
       }
    }
 
@@ -179,8 +177,8 @@ Result<QVector<ScrapeCandidate>> parseSearchResponse( const QByteArray& aXml, La
    const QDomElement games = root.firstChildElement( Cst_GamesNode );
 
    QVector<ScrapeCandidate> candidates;
-   for ( QDomElement game = games.firstChildElement( Cst_GameNode );
-         !game.isNull(); game = game.nextSiblingElement( Cst_GameNode ) ) {
+   for ( QDomElement game = games.firstChildElement( Cst_GameNode ); !game.isNull();
+         game = game.nextSiblingElement( Cst_GameNode ) ) {
       QDomDocument single;
       QDomElement data = single.createElement( Cst_DataNode );
       single.appendChild( data );
@@ -203,7 +201,8 @@ Result<QVector<ScrapeCandidate>> parseSearchResponse( const QByteArray& aXml, La
 QString sanitizeUrl( const QString& aUrl )
 {
    QString safe = aUrl;
-   safe.replace( QRegularExpression( QStringLiteral( "(devid=|devpassword=|ssid=|sspassword=)[^&]*" ) ),
+   safe.replace( QRegularExpression(
+                    QStringLiteral( "(devid=|devpassword=|ssid=|sspassword=)[^&]*" ) ),
                  QStringLiteral( "\\1" ) );
    return safe;
 }
@@ -211,11 +210,13 @@ QString sanitizeUrl( const QString& aUrl )
 namespace {
 
 constexpr QLatin1StringView Cst_StreamError{
-   "Oops !! An error has occured while reading the stream !!" };
+   "Oops !! An error has occured while reading the stream !!"
+};
 
 constexpr QLatin1StringView Cst_NoDevCredentials{
    "This build has no screenscraper.fr developer credentials. Rebuild with "
-   "-DGLE_SS_DEVID=... -DGLE_SS_DEVPWD=... (see README)." };
+   "-DGLE_SS_DEVID=... -DGLE_SS_DEVPWD=... (see README)."
+};
 
 }  // namespace
 
@@ -235,14 +236,12 @@ namespace {
 
 QString apiQuery( QLatin1StringView aCategory, const ScrapeRequest& aRequest )
 {
-   QString query = QString( Cst_ScraperAddress ) + aCategory +
-                   Cst_ScrapeLogin + encoded( decodeDevSecret( Cst_DevIdXor ) ) +
-                   Cst_ScrapePwd + encoded( decodeDevSecret( Cst_DevPwdXor ) ) +
-                   Cst_DevSoftName + Cst_Output;
+   QString query = QString( Cst_ScraperAddress ) + aCategory + Cst_ScrapeLogin +
+                   encoded( decodeDevSecret( Cst_DevIdXor ) ) + Cst_ScrapePwd +
+                   encoded( decodeDevSecret( Cst_DevPwdXor ) ) + Cst_DevSoftName + Cst_Output;
 
    if ( !aRequest.ssLogin.isEmpty() && !aRequest.ssPassword.isEmpty() )
-      query += Cst_SSId + encoded( aRequest.ssLogin ) + Cst_SSPwd +
-               encoded( aRequest.ssPassword );
+      query += Cst_SSId + encoded( aRequest.ssLogin ) + Cst_SSPwd + encoded( aRequest.ssPassword );
    return query;
 }
 
@@ -266,8 +265,8 @@ QString buildGameQuery( const ScrapeRequest& aRequest )
       query += Cst_SystemId + encoded( aRequest.systemId );
 
    if ( !aRequest.manualCrc )
-      query += Cst_RomName + encoded( aRequest.romName ) +
-               Cst_RomSize + QString::number( aRequest.romSize );
+      query += Cst_RomName + encoded( aRequest.romName ) + Cst_RomSize +
+               QString::number( aRequest.romSize );
 
    return query;
 }
@@ -283,13 +282,12 @@ Scraper::Scraper( QObject* aParent ) : QObject( aParent )
    FManager.setTransferTimeout( QNetworkRequest::DefaultTransferTimeoutConstant );
 }
 
-
 // What the server actually sent, for the error dialog's details box and its export. Not
 // truncated. The request comes first so the details show which systemeid/crc/romnom were sent.
 static QString responseDetails( const QString& aQuery, const QByteArray& aBody )
 {
-   return sanitizeUrl( QStringLiteral( "Request:\n%1\n\nReply:\n%2" )
-                          .arg( aQuery, QString::fromUtf8( aBody ) ) );
+   return sanitizeUrl(
+      QStringLiteral( "Request:\n%1\n\nReply:\n%2" ).arg( aQuery, QString::fromUtf8( aBody ) ) );
 }
 
 void Scraper::requestGame( const ScrapeRequest& aRequest, const QSet<QString>& aMediaTypes,
@@ -318,16 +316,16 @@ void Scraper::requestGame( const ScrapeRequest& aRequest, const QSet<QString>& a
 
                if ( reply->error() != QNetworkReply::NoError ) {
                   // screenscraper.fr answers 404 when it has no match for the game.
-                  if ( reply->attribute( QNetworkRequest::HttpStatusCodeAttribute ).toInt() == 404 ) {
-                     emit gameInfoFailed( Cst_GameNotFound,
-                                          responseDetails( query, data ) );
+                  if ( reply->attribute( QNetworkRequest::HttpStatusCodeAttribute ).toInt() ==
+                       404 ) {
+                     emit gameInfoFailed( Cst_GameNotFound, responseDetails( query, data ) );
                      return;
                   }
                   // errorString() embeds Qt's own copy of the request URL (credentials
                   // and all), so the whole message needs sanitizing, not just query.
-                  emit gameInfoFailed(
-                     sanitizeUrl( query + QStringLiteral( "\n" ) + describeError( reply ) ),
-                     responseDetails( query, data ) );
+                  emit gameInfoFailed( sanitizeUrl( query + QStringLiteral( "\n" ) +
+                                                    describeError( reply ) ),
+                                       responseDetails( query, data ) );
                   return;
                }
 
@@ -340,8 +338,7 @@ void Scraper::requestGame( const ScrapeRequest& aRequest, const QSet<QString>& a
             } );
 }
 
-void Scraper::searchGames( const ScrapeRequest& aRequest, const QString& aText,
-                           LangName aLanguage )
+void Scraper::searchGames( const ScrapeRequest& aRequest, const QString& aText, LangName aLanguage )
 {
    if ( !devCredentialsConfigured() ) {
       emit searchFailed( Cst_NoDevCredentials );
@@ -360,7 +357,8 @@ void Scraper::searchGames( const ScrapeRequest& aRequest, const QString& aText,
          if ( reply->attribute( QNetworkRequest::HttpStatusCodeAttribute ).toInt() == 404 )
             emit searchReady( {} );
          else
-            emit searchFailed( sanitizeUrl( query + QStringLiteral( "\n" ) + describeError( reply ) ),
+            emit searchFailed( sanitizeUrl( query + QStringLiteral( "\n" ) +
+                                            describeError( reply ) ),
                                responseDetails( query, data ) );
          return;
       }

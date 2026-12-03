@@ -24,8 +24,10 @@ Frm_LinkMedia::Frm_LinkMedia( QWidget* aParent ) : QDialog( aParent )
    Lbl_Intro = new QLabel( this );
    Lbl_Intro->setWordWrap( true );
 
-   Chk_Strict = new QCheckBox(
-      QStringLiteral( "Also rename files ending in -image or -video (x-image.png \u2192 x.png)" ), this );
+   Chk_Strict =
+      new QCheckBox( QStringLiteral(
+                        "Also rename files ending in -image or -video (x-image.png \u2192 x.png)" ),
+                     this );
    Chk_Strict->setVisible( false );
 
    Lst_Media = new QListWidget( this );
@@ -85,9 +87,10 @@ QVector<MediaLink> Frm_LinkMedia::Execute( const Gamelist& aGamelist,
 
    QVector<Row> rows;
    for ( const MediaLink& link : aCandidates ) {
-      rows.append( { QStringLiteral( "%1: %2 %3 %4" )
-                        .arg( aGamelist.at( link.index ).romName(), kindName( link.isImage ),
-                              QString( QChar( 0x2192 ) ), systemDir.relativeFilePath( link.path ) ) } );
+      rows.append(
+         { QStringLiteral( "%1: %2 %3 %4" )
+              .arg( aGamelist.at( link.index ).romName(), kindName( link.isImage ),
+                    QString( QChar( 0x2192 ) ), systemDir.relativeFilePath( link.path ) ) } );
    }
 
    QVector<MediaLink> chosen;
@@ -107,20 +110,23 @@ QVector<OversizedImage> Frm_LinkMedia::ExecuteShrink( const Gamelist& aGamelist,
 
    QVector<Row> rows;
    for ( const OversizedImage& image : aCandidates ) {
-      rows.append( { QStringLiteral( "%1: %2 (%3)" )
-                        .arg( aGamelist.at( image.index ).romName(),
-                              systemDir.relativeFilePath( image.path ),
-                              locale.formattedDataSize( image.size, 1, QLocale::DataSizeTraditionalFormat ) ) } );
+      rows.append(
+         { QStringLiteral( "%1: %2 (%3)" )
+              .arg( aGamelist.at( image.index ).romName(), systemDir.relativeFilePath( image.path ),
+                    locale.formattedDataSize( image.size, 1,
+                                              QLocale::DataSizeTraditionalFormat ) ) } );
    }
 
    QVector<OversizedImage> chosen;
-   for ( const int row : review( QStringLiteral( "Shrink large pictures" ),
-                                 QStringLiteral( "Pictures over %1. They are re-encoded in place, in "
-                                                 "the same format, to just under that size. The "
-                                                 "originals are overwritten. Untick what you want "
-                                                 "left alone." )
-                                    .arg( locale.formattedDataSize( aMaxBytes, 1, QLocale::DataSizeTraditionalFormat ) ),
-                                 rows ) )
+   for ( const int row :
+         review( QStringLiteral( "Shrink large pictures" ),
+                 QStringLiteral( "Pictures over %1. They are re-encoded in place, in "
+                                 "the same format, to just under that size. The "
+                                 "originals are overwritten. Untick what you want "
+                                 "left alone." )
+                    .arg( locale.formattedDataSize( aMaxBytes, 1,
+                                                    QLocale::DataSizeTraditionalFormat ) ),
+                 rows ) )
       chosen.append( aCandidates.at( row ) );
    return chosen;
 }
@@ -135,10 +141,11 @@ QVector<MediaRename> Frm_LinkMedia::ExecuteRename( const Gamelist& aGamelist )
 
       QVector<Row> result;
       for ( const MediaRename& rename : candidates ) {
-         QString text = QStringLiteral( "%1: %2 %3 %4 %5" )
-                           .arg( aGamelist.at( rename.index ).romName(), kindName( rename.isImage ),
-                                 systemDir.relativeFilePath( rename.path ), QString( QChar( 0x2192 ) ),
-                                 QFileInfo( rename.newPath ).fileName() );
+         QString text =
+            QStringLiteral( "%1: %2 %3 %4 %5" )
+               .arg( aGamelist.at( rename.index ).romName(), kindName( rename.isImage ),
+                     systemDir.relativeFilePath( rename.path ), QString( QChar( 0x2192 ) ),
+                     QFileInfo( rename.newPath ).fileName() );
          if ( !rename.problem.isEmpty() )
             text += QStringLiteral( " (not renamed: %1)" ).arg( rename.problem );
          result.append( { text, rename.problem.isEmpty() } );

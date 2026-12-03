@@ -46,7 +46,11 @@ class ScrapeController : public QObject
    Q_PROPERTY( QString note READ note NOTIFY resultChanged )
 
 public:
-   enum Source { ScreenScraper = 0, LaunchBox = 1 };
+   enum Source
+   {
+      ScreenScraper = 0,
+      LaunchBox = 1
+   };
    Q_ENUM( Source )
 
    ScrapeController( LibraryController* aLibrary, GamesController* aGames,

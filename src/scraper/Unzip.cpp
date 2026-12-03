@@ -105,8 +105,9 @@ Result<> extract( QFile& aZip, const ZipEntry& aEntry, QSaveFile& aOut )
 {
    const QString damaged = QStringLiteral( "%1 is damaged in the archive." ).arg( aEntry.name );
    if ( ( aEntry.flags & 1 ) != 0 || ( aEntry.method != 0 && aEntry.method != 8 ) )
-      return Error{ QStringLiteral( "%1 is encrypted or uses an unsupported compression." )
-                       .arg( aEntry.name ) };
+      return Error{
+         QStringLiteral( "%1 is encrypted or uses an unsupported compression." ).arg( aEntry.name )
+      };
    if ( aEntry.compressedSize == Cst_Zip64 || aEntry.size == Cst_Zip64 )
       return Error{ QStringLiteral( "Zip64 archives are not supported." ) };
 
@@ -168,7 +169,9 @@ Result<> extract( QFile& aZip, const ZipEntry& aEntry, QSaveFile& aOut )
    }
 
    if ( writeFailed )
-      return Error{ QStringLiteral( "Cannot write %1: %2" ).arg( aEntry.name, aOut.errorString() ) };
+      return Error{
+         QStringLiteral( "Cannot write %1: %2" ).arg( aEntry.name, aOut.errorString() )
+      };
    if ( total != aEntry.size || crc != aEntry.crc )
       return Error{ damaged };
    return {};
@@ -188,15 +191,17 @@ Result<> unzipEntries( const QString& aZipPath, const QStringList& aNames, const
 
    std::vector<std::unique_ptr<QSaveFile>> outputs;
    for ( const QString& name : aNames ) {
-      const auto found = std::find_if( directory.value().begin(), directory.value().end(),
-                                       [&]( const ZipEntry& aEntry ) { return aEntry.name == name; } );
+      const auto found =
+         std::find_if( directory.value().begin(), directory.value().end(),
+                       [&]( const ZipEntry& aEntry ) { return aEntry.name == name; } );
       if ( found == directory.value().end() )
          return Error{ QStringLiteral( "%1 is not in the archive." ).arg( name ) };
 
       auto output = std::make_unique<QSaveFile>( aDestDir + QLatin1Char( '/' ) + name );
       if ( !output->open( QIODevice::WriteOnly ) )
-         return Error{ QStringLiteral( "Cannot write %1: %2" )
-                          .arg( output->fileName(), output->errorString() ) };
+         return Error{
+            QStringLiteral( "Cannot write %1: %2" ).arg( output->fileName(), output->errorString() )
+         };
       const Result<> extracted = extract( zip, *found, *output );
       if ( !extracted )
          return extracted;
@@ -205,8 +210,9 @@ Result<> unzipEntries( const QString& aZipPath, const QStringList& aNames, const
 
    for ( const auto& output : outputs ) {
       if ( !output->commit() )
-         return Error{ QStringLiteral( "Cannot write %1: %2" )
-                          .arg( output->fileName(), output->errorString() ) };
+         return Error{
+            QStringLiteral( "Cannot write %1: %2" ).arg( output->fileName(), output->errorString() )
+         };
    }
    return {};
 }

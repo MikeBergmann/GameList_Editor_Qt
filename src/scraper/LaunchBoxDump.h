@@ -12,7 +12,6 @@ class QNetworkReply;
 class QSaveFile;
 class QThread;
 
-
 // Keeps a local copy of LaunchBox's Metadata.zip, unpacked, in a cache folder. Asynchronous, on
 // the calling thread; only the inflating runs on a worker. The zip is deleted after unpacking.
 // The unpacked files are rewritten in place: close any reader of them before refresh().
@@ -33,7 +32,6 @@ public:
    // Every file of fileNames() is present.
    bool isCached() const;
    bool busy() const { return FBusy; }
-
 
    // For tests.
    void setUrl( const QUrl& aUrl ) { FUrl = aUrl; }

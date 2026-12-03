@@ -1,7 +1,7 @@
 #include "F_Share.h"
 
-#include "ShareServer.h"
 #include "ShareDiscovery.h"
+#include "ShareServer.h"
 
 #include <QDialogButtonBox>
 #include <QLabel>
@@ -42,20 +42,22 @@ void Frm_Share::Execute( const QVector<SystemEntry>& aSystems )
    const QStringList addresses = localAddresses();
    ShareAnnouncer announcer( shareDisplayName(), port.value() );
    announcer.start();
-   QLabel* where = new QLabel(
-      QStringLiteral( "<b>Address:</b> %1<br><b>Port:</b> %2<br><b>Pairing code:</b> "
-                      "<span style='font-size:18pt'>%3</span>" )
-         .arg( addresses.isEmpty() ? QStringLiteral( "(no network found)" ) : addresses.join( QStringLiteral( ", " ) ) )
-         .arg( port.value() )
-         .arg( server.pairingCode() ),
-      this );
+   QLabel* where =
+      new QLabel( QStringLiteral( "<b>Address:</b> %1<br><b>Port:</b> %2<br><b>Pairing code:</b> "
+                                  "<span style='font-size:18pt'>%3</span>" )
+                     .arg( addresses.isEmpty() ? QStringLiteral( "(no network found)" )
+                                               : addresses.join( QStringLiteral( ", " ) ) )
+                     .arg( port.value() )
+                     .arg( server.pairingCode() ),
+                  this );
    where->setTextInteractionFlags( Qt::TextSelectableByMouse );
 
    QLabel* note = new QLabel(
-      QStringLiteral( "On the other device choose Actions > Sync from another device and enter these. "
-                      "It only reads: nothing here is changed.\n\n"
-                      "Nothing is encrypted, so use a network you trust. Leave this window open "
-                      "while it syncs and do not edit this library meanwhile. Closing it stops sharing." ),
+      QStringLiteral(
+         "On the other device choose Actions > Sync from another device and enter these. "
+         "It only reads: nothing here is changed.\n\n"
+         "Nothing is encrypted, so use a network you trust. Leave this window open "
+         "while it syncs and do not edit this library meanwhile. Closing it stops sharing." ),
       this );
    note->setWordWrap( true );
 
@@ -63,8 +65,9 @@ void Frm_Share::Execute( const QVector<SystemEntry>& aSystems )
    status->setObjectName( QStringLiteral( "Lbl_ShareStatus" ) );
    connect( &server, &ShareServer::locked, this, [status, &announcer] {
       announcer.stop();
-      status->setText( QStringLiteral( "Too many wrong codes: sharing has stopped. Close this window "
-                                       "and share again for a new code." ) );
+      status->setText(
+         QStringLiteral( "Too many wrong codes: sharing has stopped. Close this window "
+                         "and share again for a new code." ) );
    } );
 
    QDialogButtonBox* buttons = new QDialogButtonBox( QDialogButtonBox::Close, this );
