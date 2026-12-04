@@ -7,6 +7,8 @@
 #include <QString>
 #include <QVector>
 
+#include <functional>
+
 // What a master serves to a target over the network: one system's gamelist and the files it
 // refers to, described by name, size and MD5. Nothing here touches the network or the target.
 
@@ -42,7 +44,9 @@ struct SystemSnapshot
 // plans from what is listed.
 // Limitation: ROMs are hashed only with aHashRoms, because a library is multi-GB; the target
 // compares ROM sizes, as local sync does. Upgrade: hash ROMs lazily when sizes match.
-Result<SystemSnapshot> buildSnapshot( const SystemEntry& aSystem, bool aHashRoms = false );
+// aKeepGoing is asked before each file; false stops with an Error.
+Result<SystemSnapshot> buildSnapshot( const SystemEntry& aSystem, bool aHashRoms = false,
+                                      const std::function<bool()>& aKeepGoing = {} );
 
 // The absolute path of aFile on the master, or an empty string if it is not one of the
 // snapshot's files (an index out of range, a file gone).

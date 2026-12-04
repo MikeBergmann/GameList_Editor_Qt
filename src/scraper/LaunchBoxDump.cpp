@@ -3,6 +3,7 @@
 #include "NetUtil.h"
 #include "Resources.h"
 #include "Unzip.h"
+#include "Worker.h"
 
 #include <QDir>
 #include <QFile>
@@ -30,6 +31,7 @@ LaunchBoxDump::LaunchBoxDump( const QString& aCacheDir, QObject* aParent )
 
 LaunchBoxDump::~LaunchBoxDump()
 {
+   FCancel = true;
    if ( FThread )
       FThread->wait();
 }
@@ -145,6 +147,49 @@ void LaunchBoxDump::onDownloaded( QNetworkReply* aReply )
    unpack();
 }
 
+void LaunchBoxDump::withIndex( const QString& aPlatform, IndexDone aDone )
+{
+   if ( aPlatform.isEmpty() ) {
+      aDone( Error{ QStringLiteral( "LaunchBox has no platform for this system." ) } );
+      return;
+   }
+   if ( !isCached() ) {
+      aDone(
+         Error{ QStringLiteral( "The LaunchBox DB is not downloaded yet. Use \"Refresh LaunchBox "
+                                "DB\" first." ) } );
+      return;
+   }
+   if ( FIndex && FIndexPlatform == aPlatform ) {
+      aDone( FIndex );
+      return;
+   }
+   if ( FBusy ) {
+      aDone( Error{ QStringLiteral( "The LaunchBox DB is busy. Try again in a moment." ) } );
+      return;
+   }
+
+   FBusy = true;
+   const QString metadata = filePath( QStringLiteral( "Metadata.xml" ) );
+   const QString files = filePath( QStringLiteral( "Files.xml" ) );
+   const QString mame = filePath( QStringLiteral( "Mame.xml" ) );
+   const auto db = std::make_shared<LaunchBoxDb>();
+   const auto result = std::make_shared<Result<>>();
+   const auto keepGoing = [this] { return !FCancel.load(); };
+   FThread = runOnWorker(
+      this, [=] { *result = db->loadDump( metadata, files, mame, aPlatform, keepGoing ); },
+      [this, db, result, aPlatform, aDone] {
+         FThread = nullptr;
+         FBusy = false;
+         if ( !*result ) {
+            aDone( Error{ result->error() } );
+            return;
+         }
+         FIndex = db;
+         FIndexPlatform = aPlatform;
+         aDone( FIndex );
+      } );
+}
+
 void LaunchBoxDump::unpack()
 {
    emit unpacking();
@@ -153,26 +198,27 @@ void LaunchBoxDump::unpack()
    const QStringList names = fileNames();
    const QString dir = FCacheDir;
    const auto result = std::make_shared<Result<>>();
-   FThread = QThread::create( [=] { *result = unzipEntries( zipPath, names, dir ); } );
-   FThread->setParent( this );
-   connect( FThread, &QThread::finished, this, [this, result, zipPath] {
-      FThread->deleteLater();
-      FThread = nullptr;
-      if ( !*result ) {
-         fail( result->error() );
-         return;
-      }
+   const auto keepGoing = [this] { return !FCancel.load(); };
+   FThread = runOnWorker(
+      this, [=] { *result = unzipEntries( zipPath, names, dir, keepGoing ); },
+      [this, result, zipPath] {
+         FThread = nullptr;
+         if ( !*result ) {
+            fail( result->error() );
+            return;
+         }
 
-      QFile::remove( zipPath );
-      // Stored only now: a failed unpack must make the next refresh download again.
-      QSettings settings;
-      settings.beginGroup( Cst_IniOptions );
-      settings.setValue( Cst_IniLaunchBoxETag, FETag );
-      settings.setValue( Cst_IniLaunchBoxModified, FModified );
-      FBusy = false;
-      emit finished( true );
-   } );
-   FThread->start();
+         QFile::remove( zipPath );
+         FIndex.reset();
+         FIndexPlatform.clear();
+         // Stored only now: a failed unpack must make the next refresh download again.
+         QSettings settings;
+         settings.beginGroup( Cst_IniOptions );
+         settings.setValue( Cst_IniLaunchBoxETag, FETag );
+         settings.setValue( Cst_IniLaunchBoxModified, FModified );
+         FBusy = false;
+         emit finished( true );
+      } );
 }
 
 void LaunchBoxDump::fail( const QString& aMessage )

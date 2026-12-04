@@ -3,6 +3,7 @@
 #include "F_PickGame.h"
 #include "Gamelist.h"
 #include "Resources.h"
+#include "Worker.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -32,6 +33,7 @@
 #include <QVBoxLayout>
 
 #include <memory>
+#include <optional>
 
 namespace {
 
@@ -71,10 +73,6 @@ ScrapePanel::ScrapePanel( QWidget* aParent, const QString& aLaunchBoxDir )
             } );
    connect( &FDump, &LaunchBoxDump::unpacking, this, [this] { Img_Loading->setRange( 0, 0 ); } );
    connect( &FDump, &LaunchBoxDump::finished, this, [this]( bool aUpdated ) {
-      if ( aUpdated ) {
-         FLbIndex.reset();
-         FLbPlatform.clear();
-      }
       Img_Loading->setRange( 0, 0 );
       setBusy( false );
       Lbl_Note->setText( aUpdated ? QStringLiteral( "LaunchBox DB updated." )
@@ -91,8 +89,9 @@ ScrapePanel::ScrapePanel( QWidget* aParent, const QString& aLaunchBoxDir )
 
 ScrapePanel::~ScrapePanel()
 {
-   if ( FIndexThread )
-      FIndexThread->wait();
+   FCancel = true;
+   if ( FHashThread )
+      FHashThread->wait();
 }
 
 void ScrapePanel::buildLayout()
@@ -495,9 +494,35 @@ void ScrapePanel::requestScrape()
       return;
    }
 
+   const Game& game = FGamelist->at( FIndex );
+   if ( Chk_ManualCRC->isChecked() || !game.crc32.isEmpty() ) {
+      sendScrapeRequest();
+      return;
+   }
+
    // The hash is cached on the Game once computed, so a rescrape does not
    // rehash a ROM that has not changed.
-   FGamelist->ensureHashes( FIndex );
+   const int index = FIndex;
+   const QString path = game.physicalRomPath;
+   const auto hashes = std::make_shared<std::optional<FileHashes>>();
+   const auto keepGoing = [this] { return !FCancel.load(); };
+   FCancel = false;
+   FHashThread = runOnWorker(
+      this, [path, hashes, keepGoing] { *hashes = fileHashes( path, keepGoing ); },
+      [this, index, path, hashes] {
+         FHashThread = nullptr;
+         if ( !FGamelist || FIndex != index ) {
+            setBusy( false );
+            return;
+         }
+         if ( *hashes )
+            FGamelist->setMissingHashes( index, path, **hashes );
+         sendScrapeRequest();
+      } );
+}
+
+void ScrapePanel::sendScrapeRequest()
+{
    const Game& game = FGamelist->at( FIndex );
 
    ScrapeRequest request;
@@ -522,47 +547,14 @@ void ScrapePanel::refreshLaunchBox()
 void ScrapePanel::requestLaunchBox()
 {
    const QString platform = QLatin1String( systemInfo( FGamelist->system().kind ).lbName );
-   if ( platform.isEmpty() ) {
-      handleGameInfoFailed( QStringLiteral( "LaunchBox has no platform for this system." ), {} );
-      return;
-   }
-   if ( !FDump.isCached() ) {
-      handleGameInfoFailed( QStringLiteral( "The LaunchBox DB is not downloaded yet. Use "
-                                            "\"Refresh LaunchBox DB\" first." ),
-                            {} );
-      return;
-   }
-
-   if ( FLbIndex && FLbPlatform == platform )
-      lookupLaunchBox();
-   else
-      buildLaunchBoxIndex( platform );
-}
-
-// Reading Metadata.xml takes tens of seconds, so it runs on a worker; the panel stays busy.
-void ScrapePanel::buildLaunchBoxIndex( const QString& aPlatform )
-{
-   const QString metadata = FDump.filePath( QStringLiteral( "Metadata.xml" ) );
-   const QString files = FDump.filePath( QStringLiteral( "Files.xml" ) );
-   const QString mame = FDump.filePath( QStringLiteral( "Mame.xml" ) );
-   const auto db = std::make_shared<LaunchBoxDb>();
-   const auto result = std::make_shared<Result<>>();
-
-   FIndexThread =
-      QThread::create( [=] { *result = db->loadDump( metadata, files, mame, aPlatform ); } );
-   FIndexThread->setParent( this );
-   connect( FIndexThread, &QThread::finished, this, [this, db, result, aPlatform] {
-      FIndexThread->deleteLater();
-      FIndexThread = nullptr;
-      if ( !*result ) {
-         handleGameInfoFailed( result->error(), {} );
+   FDump.withIndex( platform, [this]( const Result<std::shared_ptr<const LaunchBoxDb>>& aIndex ) {
+      if ( !aIndex ) {
+         handleGameInfoFailed( aIndex.error(), {} );
          return;
       }
-      FLbIndex = db;
-      FLbPlatform = aPlatform;
+      FLbIndex = aIndex.value();
       lookupLaunchBox();
    } );
-   FIndexThread->start();
 }
 
 void ScrapePanel::lookupLaunchBox()

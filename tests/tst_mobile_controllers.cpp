@@ -623,6 +623,42 @@ TEST( GameEditController, ShowsTheDetailsAndHashesTheRomOffTheUiThread )
    EXPECT_FALSE( edit.info().value( QStringLiteral( "sha1" ) ).toString().isEmpty() );
 }
 
+TEST( GameEditController, AHashFinishingAfterTheListChangedLandsOnlyOnItsOwnRom )
+{
+   MobileFixture fixture;
+   auto& edit = fixture.edit;
+   const auto waitForHash = [&] {
+      QEventLoop loop;
+      QTimer::singleShot( 10000, &loop, &QEventLoop::quit );
+      QObject::connect( &edit, &GameEditController::infoChanged, &loop, [&] {
+         if ( !edit.isHashing() )
+            loop.quit();
+      } );
+      loop.exec();
+      ASSERT_FALSE( edit.isHashing() );
+   };
+
+   fixture.games.select( 0 );
+   edit.computeHashes();
+   ASSERT_TRUE( edit.isHashing() );
+   ASSERT_TRUE(
+      fixture.library.selectSystem( systemIndex( fixture.library, QStringLiteral( "snes" ) ) ) );
+   waitForHash();
+   const Gamelist* reloaded = fixture.library.gamelist();
+   ASSERT_TRUE( reloaded );
+   EXPECT_EQ( reloaded->at( 0 ).crc32, fileHashes( reloaded->at( 0 ).physicalRomPath )->crc32 )
+      << "a reload keeps the same ROM at the index";
+
+   fixture.games.select( 1 );
+   edit.computeHashes();
+   ASSERT_TRUE( edit.isHashing() );
+   Gamelist* list = fixture.library.gamelist();
+   ASSERT_TRUE( list->removeGame( 0, false ) );
+   waitForHash();
+   EXPECT_TRUE( list->at( 0 ).crc32.isEmpty() ) << "the hashed game moved; its result is dropped";
+   EXPECT_TRUE( list->at( 1 ).crc32.isEmpty() ) << "the game now at the index has another ROM";
+}
+
 TEST( GameEditController, OpensTheVideoThroughTheInjectedOpener )
 {
    MobileFixture fixture;

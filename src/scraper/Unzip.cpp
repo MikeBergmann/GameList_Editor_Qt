@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -101,7 +102,8 @@ struct Inflater
 };
 
 // Streams one entry into aOut and checks its size and CRC.
-Result<> extract( QFile& aZip, const ZipEntry& aEntry, QSaveFile& aOut )
+Result<> extract( QFile& aZip, const ZipEntry& aEntry, QSaveFile& aOut,
+                  const std::function<bool()>& aKeepGoing )
 {
    const QString damaged = QStringLiteral( "%1 is damaged in the archive." ).arg( aEntry.name );
    if ( ( aEntry.flags & 1 ) != 0 || ( aEntry.method != 0 && aEntry.method != 8 ) )
@@ -140,9 +142,13 @@ Result<> extract( QFile& aZip, const ZipEntry& aEntry, QSaveFile& aOut )
       return static_cast<qsizetype>( got );
    };
 
+   const QString canceled = QStringLiteral( "Canceled." );
    if ( aEntry.method == 0 ) {
-      for ( qsizetype got = fill(); got > 0 && !writeFailed; got = fill() )
+      for ( qsizetype got = fill(); got > 0 && !writeFailed; got = fill() ) {
+         if ( aKeepGoing && !aKeepGoing() )
+            return Error{ canceled };
          sink( in.constData(), got );
+      }
    } else {
       Inflater inflater;
       if ( inflateInit2( &inflater.stream, -15 ) != Z_OK )
@@ -151,6 +157,8 @@ Result<> extract( QFile& aZip, const ZipEntry& aEntry, QSaveFile& aOut )
 
       int rc = Z_OK;
       while ( rc != Z_STREAM_END && !writeFailed ) {
+         if ( aKeepGoing && !aKeepGoing() )
+            return Error{ canceled };
          z_stream& s = inflater.stream;
          if ( s.avail_in == 0 ) {
             const qsizetype got = fill();
@@ -179,7 +187,8 @@ Result<> extract( QFile& aZip, const ZipEntry& aEntry, QSaveFile& aOut )
 
 }  // namespace
 
-Result<> unzipEntries( const QString& aZipPath, const QStringList& aNames, const QString& aDestDir )
+Result<> unzipEntries( const QString& aZipPath, const QStringList& aNames, const QString& aDestDir,
+                       const std::function<bool()>& aKeepGoing )
 {
    QFile zip( aZipPath );
    if ( !zip.open( QIODevice::ReadOnly ) )
@@ -202,7 +211,7 @@ Result<> unzipEntries( const QString& aZipPath, const QStringList& aNames, const
          return Error{
             QStringLiteral( "Cannot write %1: %2" ).arg( output->fileName(), output->errorString() )
          };
-      const Result<> extracted = extract( zip, *found, *output );
+      const Result<> extracted = extract( zip, *found, *output, aKeepGoing );
       if ( !extracted )
          return extracted;
       outputs.push_back( std::move( output ) );

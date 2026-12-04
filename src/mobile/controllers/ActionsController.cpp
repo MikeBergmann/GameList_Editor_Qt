@@ -5,6 +5,7 @@
 #include "MediaOps.h"
 #include "PathUtil.h"
 #include "Resources.h"
+#include "Worker.h"
 
 #include <QAbstractItemModel>
 #include <QDir>
@@ -421,35 +422,34 @@ void ActionsController::applyShrink( const QVector<OversizedImage>& aChosen )
 
    const qint64 maxBytes = FMaxBytes;
    const auto report = std::make_shared<ShrinkReport>();
-   FThread = QThread::create( [this, aChosen, maxBytes, report] {
-      *report = shrinkImages( aChosen, maxBytes, [this]( int aDone ) {
-         QMetaObject::invokeMethod(
-            this,
-            [this, aDone] {
-               FProgress = aDone;
-               emit busyChanged();
-            },
-            Qt::QueuedConnection );
-         return !FCancel.load();
-      } );
-   } );
-   FThread->setParent( this );
-   connect( FThread, &QThread::finished, this, [this, report] {
-      FThread->deleteLater();
-      FThread = nullptr;
-      FBusy = false;
-      FProgress = FTotal;
-      emit busyChanged();
+   FThread = runOnWorker(
+      this,
+      [this, aChosen, maxBytes, report] {
+         *report = shrinkImages( aChosen, maxBytes, [this]( int aDone ) {
+            QMetaObject::invokeMethod(
+               this,
+               [this, aDone] {
+                  FProgress = aDone;
+                  emit busyChanged();
+               },
+               Qt::QueuedConnection );
+            return !FCancel.load();
+         } );
+      },
+      [this, report] {
+         FThread = nullptr;
+         FBusy = false;
+         FProgress = FTotal;
+         emit busyChanged();
 
-      QString text = QStringLiteral( "%1 picture(s) shrunk, %2 saved." )
-                        .arg( report->shrunk )
-                        .arg( sizeText( report->saved ) );
-      if ( !report->problems.isEmpty() )
-         text += QStringLiteral( "\n\nNot shrunk:\n%1" )
-                    .arg( report->problems.join( QLatin1Char( '\n' ) ) );
-      redraw();
-      succeed( text );
-      emit finished( true );
-   } );
-   FThread->start();
+         QString text = QStringLiteral( "%1 picture(s) shrunk, %2 saved." )
+                           .arg( report->shrunk )
+                           .arg( sizeText( report->saved ) );
+         if ( !report->problems.isEmpty() )
+            text += QStringLiteral( "\n\nNot shrunk:\n%1" )
+                       .arg( report->problems.join( QLatin1Char( '\n' ) ) );
+         redraw();
+         succeed( text );
+         emit finished( true );
+      } );
 }

@@ -186,6 +186,20 @@ TEST( UnzipEntries, ABadCrcFailsAndWritesNothing )
    EXPECT_FALSE( QFile::exists( dir.filePath( "bad.xml" ) ) );
 }
 
+TEST( UnzipEntries, StopsWhenToldToAndWritesNothing )
+{
+   QTemporaryDir dir;
+   writeFile( dir.filePath( "a.zip" ),
+              makeZip( { { "big.xml", repeated(), false }, { "plain.txt", "stored", true } } ) );
+
+   const Result<> result = unzipEntries( dir.filePath( "a.zip" ), { "big.xml", "plain.txt" },
+                                         dir.path(), [] { return false; } );
+
+   EXPECT_FALSE( result );
+   EXPECT_FALSE( QFile::exists( dir.filePath( "big.xml" ) ) );
+   EXPECT_FALSE( QFile::exists( dir.filePath( "plain.txt" ) ) );
+}
+
 TEST( UnzipEntries, MissingEntryAndNotAZipAreErrors )
 {
    QTemporaryDir dir;
@@ -328,6 +342,63 @@ TEST( LaunchBoxDump, ABrokenDownloadFailsAndKeepsNoValidator )
    EXPECT_FALSE( dump.isCached() );
    EXPECT_FALSE( QSettings().contains( QStringLiteral( "Options/LaunchBoxETag" ) ) )
       << "the next refresh must download again";
+}
+
+TEST( LaunchBoxDump, WithIndexFailsAtOnceWithoutAPlatformOrADump )
+{
+   QTemporaryDir dir;
+   LaunchBoxDump dump( dir.path() );
+   int calls = 0;
+   QString error;
+   const auto done = [&]( const Result<std::shared_ptr<const LaunchBoxDb>>& aIndex ) {
+      ++calls;
+      error = aIndex ? QString() : aIndex.error();
+   };
+
+   dump.withIndex( {}, done );
+   EXPECT_EQ( calls, 1 );
+   EXPECT_FALSE( error.isEmpty() );
+
+   dump.withIndex( QStringLiteral( "Arcade" ), done );
+   EXPECT_EQ( calls, 2 );
+   EXPECT_TRUE( error.contains( QStringLiteral( "not downloaded" ) ) ) << error.toStdString();
+}
+
+TEST( LaunchBoxDump, WithIndexReadsOnAWorkerThenAnswersFromMemoryAndRefusesToOverlap )
+{
+   QTemporaryDir dir;
+   writeFile( dir.filePath( "Metadata.xml" ),
+              "<LaunchBox><Game><DatabaseID>1</DatabaseID><Name>Sonic</Name>"
+              "<Platform>NES</Platform></Game></LaunchBox>" );
+   writeFile( dir.filePath( "Files.xml" ), "<LaunchBox/>" );
+   writeFile( dir.filePath( "Mame.xml" ), "<LaunchBox/>" );
+   LaunchBoxDump dump( dir.path() );
+
+   int calls = 0;
+   int games = -1;
+   QEventLoop loop;
+   const auto done = [&]( const Result<std::shared_ptr<const LaunchBoxDb>>& aIndex ) {
+      ++calls;
+      games = aIndex ? aIndex.value()->gameCount() : -1;
+      loop.quit();
+   };
+
+   dump.withIndex( QStringLiteral( "NES" ), done );
+   EXPECT_EQ( calls, 0 ) << "read on a worker";
+
+   bool refused = false;
+   dump.withIndex( QStringLiteral( "SNES" ),
+                   [&]( const Result<std::shared_ptr<const LaunchBoxDb>>& aIndex ) {
+                      refused = !aIndex;
+                   } );
+   EXPECT_TRUE( refused ) << "one index read at a time";
+
+   loop.exec();
+   EXPECT_EQ( games, 1 );
+   EXPECT_FALSE( dump.busy() );
+
+   dump.withIndex( QStringLiteral( "NES" ), done );
+   EXPECT_EQ( calls, 2 ) << "from memory, before returning";
 }
 
 }  // namespace

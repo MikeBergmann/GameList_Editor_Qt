@@ -2,6 +2,7 @@
 
 #include "GamesController.h"
 #include "LibraryController.h"
+#include "Worker.h"
 
 #include <QDir>
 #include <QFile>
@@ -12,6 +13,7 @@
 #include <QTimer>
 
 #include <algorithm>
+#include <optional>
 
 namespace {
 
@@ -96,8 +98,6 @@ ScrapeController::ScrapeController( LibraryController* aLibrary, GamesController
       emit dumpChanged();
    } );
    connect( &FDump, &LaunchBoxDump::finished, this, [this]( bool aUpdated ) {
-      if ( aUpdated )
-         FLbIndex.reset();
       FDumpProgress = -1;
       FNote = aUpdated ? QStringLiteral( "LaunchBox DB updated." )
                        : QStringLiteral( "LaunchBox DB is already up to date." );
@@ -151,10 +151,9 @@ ScrapeController::ScrapeController( LibraryController* aLibrary, GamesController
 
 ScrapeController::~ScrapeController()
 {
+   FCancel = true;
    if ( FHashThread )
       FHashThread->wait();
-   if ( FIndexThread )
-      FIndexThread->wait();
 }
 
 const Game* ScrapeController::game() const
@@ -247,6 +246,11 @@ void ScrapeController::refreshLaunchBox()
 {
    if ( FBusy )
       return;
+   // The dump may still be reading an index for a scrape that reset() dropped.
+   if ( FDump.busy() ) {
+      fail( QStringLiteral( "The LaunchBox DB is busy. Try again in a moment." ) );
+      return;
+   }
    applyNetworkSettings();
    FError.clear();
    FNote.clear();
@@ -305,6 +309,7 @@ void ScrapeController::reset()
    FCandidates.clear();
    FCandidateRows.clear();
    FBusy = false;
+   FCancel = true;
 
    emit resultChanged();
    emit picturesChanged();
@@ -372,7 +377,7 @@ ScrapeRequest ScrapeController::baseRequest() const
 // user from leaving while busy; a reply landing after reset() would fill the wrong game.
 void ScrapeController::scrape()
 {
-   if ( !canScrape() )
+   if ( !canScrape() || FHashThread )
       return;
 
    reset();
@@ -384,22 +389,29 @@ void ScrapeController::scrape()
       return;
    }
 
-   if ( !FManualCrc.isEmpty() ) {
+   // Hashing a large disc image would run into Android's ~5 s ANR limit on the UI thread.
+   const Game* current = game();
+   if ( !FManualCrc.isEmpty() || !current->crc32.isEmpty() ) {
       sendRequest();
       return;
    }
 
-   // Hashing a large disc image would run into Android's ~5 s ANR limit on the UI thread.
-   Gamelist* list = FLibrary->gamelist();
    const int index = FGames->current();
-   FHashThread = QThread::create( [list, index] { list->ensureHashes( index ); } );
-   FHashThread->setParent( this );
-   connect( FHashThread, &QThread::finished, this, [this] {
-      FHashThread->deleteLater();
-      FHashThread = nullptr;
-      sendRequest();
-   } );
-   FHashThread->start();
+   const QString path = current->physicalRomPath;
+   const int generation = FGeneration;
+   const auto hashes = std::make_shared<std::optional<FileHashes>>();
+   const auto keepGoing = [this] { return !FCancel.load(); };
+   FCancel = false;
+   FHashThread = runOnWorker(
+      this, [path, hashes, keepGoing] { *hashes = fileHashes( path, keepGoing ); },
+      [this, index, path, generation, hashes] {
+         FHashThread = nullptr;
+         if ( generation != FGeneration )
+            return;
+         if ( Gamelist* list = FLibrary->gamelist(); list && *hashes )
+            list->setMissingHashes( index, path, **hashes );
+         sendRequest();
+      } );
 }
 
 void ScrapeController::requestLaunchBox()
@@ -407,48 +419,18 @@ void ScrapeController::requestLaunchBox()
    const Gamelist* list = FLibrary->gamelist();
    const QString platform =
       list ? QLatin1String( systemInfo( list->system().kind ).lbName ) : QString();
-   if ( platform.isEmpty() ) {
-      fail( QStringLiteral( "LaunchBox has no platform for this system." ) );
-      return;
-   }
-   if ( !FDump.isCached() ) {
-      fail( QStringLiteral( "The LaunchBox DB is not downloaded yet. Use \"Refresh LaunchBox "
-                            "DB\" first." ) );
-      return;
-   }
-
-   if ( FLbIndex && FLbPlatform == platform )
-      lookupLaunchBox();
-   else
-      buildLaunchBoxIndex( platform );
-}
-
-// Reading Metadata.xml takes tens of seconds, so it runs on a worker; the controller stays busy.
-void ScrapeController::buildLaunchBoxIndex( const QString& aPlatform )
-{
-   const QString metadata = FDump.filePath( QStringLiteral( "Metadata.xml" ) );
-   const QString files = FDump.filePath( QStringLiteral( "Files.xml" ) );
-   const QString mame = FDump.filePath( QStringLiteral( "Mame.xml" ) );
-   const auto db = std::make_shared<LaunchBoxDb>();
-   const auto result = std::make_shared<Result<>>();
-
-   FIndexThread =
-      QThread::create( [=] { *result = db->loadDump( metadata, files, mame, aPlatform ); } );
-   FIndexThread->setParent( this );
-   connect( FIndexThread, &QThread::finished, this, [this, db, result, aPlatform] {
-      FIndexThread->deleteLater();
-      FIndexThread = nullptr;
-      if ( !FBusy )
-         return;
-      if ( !*result ) {
-         fail( result->error() );
-         return;
-      }
-      FLbIndex = db;
-      FLbPlatform = aPlatform;
-      lookupLaunchBox();
-   } );
-   FIndexThread->start();
+   const int generation = FGeneration;
+   FDump.withIndex( platform,
+                    [this, generation]( const Result<std::shared_ptr<const LaunchBoxDb>>& aIndex ) {
+                       if ( generation != FGeneration )
+                          return;
+                       if ( !aIndex ) {
+                          fail( aIndex.error() );
+                          return;
+                       }
+                       FLbIndex = aIndex.value();
+                       lookupLaunchBox();
+                    } );
 }
 
 void ScrapeController::lookupLaunchBox()

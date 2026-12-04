@@ -81,7 +81,8 @@ Result<SystemSnapshot> SystemSnapshot::fromJson( const QByteArray& aJson )
    return snapshot;
 }
 
-Result<SystemSnapshot> buildSnapshot( const SystemEntry& aSystem, bool aHashRoms )
+Result<SystemSnapshot> buildSnapshot( const SystemEntry& aSystem, bool aHashRoms,
+                                      const std::function<bool()>& aKeepGoing )
 {
    Gamelist list;
    if ( const Result<> loaded = list.load( aSystem, true ); !loaded )
@@ -98,8 +99,13 @@ Result<SystemSnapshot> buildSnapshot( const SystemEntry& aSystem, bool aHashRoms
    snapshot.gamelist = gamelistFile.readAll();
 
    QSet<QString> seen;
+   bool canceled = false;
    const bool foldsCase = list.foldsCase();
    const auto add = [&]( SnapshotFile::Kind aKind, const QString& aPhysical ) {
+      if ( canceled || ( aKeepGoing && !aKeepGoing() ) ) {
+         canceled = true;
+         return;
+      }
       const QFileInfo info( aPhysical );
       const QString key = fileKey( aPhysical, foldsCase );
       if ( !info.isFile() || seen.contains( key ) )
@@ -123,6 +129,8 @@ Result<SystemSnapshot> buildSnapshot( const SystemEntry& aSystem, bool aHashRoms
       if ( !game.missingVideo )
          add( SnapshotFile::Video, game.physicalVideoPath );
    }
+   if ( canceled )
+      return Error{ QStringLiteral( "Canceled." ) };
    return snapshot;
 }
 

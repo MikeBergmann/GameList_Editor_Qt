@@ -38,6 +38,13 @@ TEST( Snapshot, ListsTheFilesTheGamelistResolvesTo )
               fileHash( fixture.path( "snes/media/videos/Sonic.mp4" ), QCryptographicHash::Md5 ) );
 }
 
+TEST( Snapshot, StopsWhenToldTo )
+{
+   Fixture fixture;
+   EXPECT_FALSE( buildSnapshot( fixture.snes, false, [] { return false; } ) );
+   EXPECT_TRUE( buildSnapshot( fixture.snes, false, [] { return true; } ) );
+}
+
 TEST( Snapshot, HashesRomsOnlyWhenAsked )
 {
    Fixture fixture;

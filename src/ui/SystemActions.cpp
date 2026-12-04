@@ -13,9 +13,8 @@
 #include <atomic>
 #include <memory>
 
-#include <QCoreApplication>
+#include <QDeadlineTimer>
 #include <QDir>
-#include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -159,16 +158,15 @@ ViewUpdate shrinkLargeImages( QWidget* aParent, Gamelist& aGamelist )
    if ( chosen.isEmpty() )
       return ViewUpdate::None;
 
-   QProgressDialog progress( QStringLiteral( "Shrinking pictures..." ), QStringLiteral( "Cancel" ),
-                             0, static_cast<int>( chosen.size() ), aParent );
-   progress.setWindowModality( Qt::WindowModal );
-   progress.setMinimumDuration( 0 );
-
-   const ShrinkReport report = shrinkImages( chosen, maxBytes, [&progress]( int aDone ) {
-      progress.setValue( aDone );
-      return !progress.wasCanceled();
-   } );
-   progress.setValue( static_cast<int>( chosen.size() ) );
+   const int total = static_cast<int>( chosen.size() );
+   ShrinkReport report;
+   runWorker( aParent, QStringLiteral( "Shrinking pictures" ), total,
+              [&]( const SyncProgress& aProgress ) {
+                 report = shrinkImages( chosen, maxBytes, [&]( int aDone ) {
+                    return aProgress(
+                       QStringLiteral( "Picture %1 of %2" ).arg( aDone + 1 ).arg( total ) );
+                 } );
+              } );
 
    QString text =
       QStringLiteral( "%1 picture(s) shrunk, %2 saved." )
@@ -331,32 +329,15 @@ void syncToOtherFolder( QWidget* aParent, const QString& aMasterRoot )
    QVector<SystemEntry> master = scanSystems( aMasterRoot );
    applySystemMap( master );
 
-   // Limitation: planning runs on the UI thread, repainting every 50 ms. Upgrade: plan in a worker.
-   QProgressDialog analysing( QStringLiteral( "Reading the gamelists..." ),
-                              QStringLiteral( "Cancel" ), 0, 0, aParent );
-   analysing.setWindowTitle( QStringLiteral( "Analysing" ) );
-   analysing.setWindowModality( Qt::WindowModal );
-   analysing.setMinimumDuration( 0 );
-   analysing.setMinimumWidth( 420 );
-
-   QElapsedTimer clock;
-   clock.start();
-   qint64 lastPaint = -1000;
-   const SyncPlan plan =
-      planSync( master, targetRoot, [&]( const QString& aMessage, int aDone, int aTotal ) {
-         if ( clock.elapsed() - lastPaint >= 50 ) {
-            lastPaint = clock.elapsed();
-            analysing.setMaximum( aTotal );
-            analysing.setValue( aDone );
-            analysing.setLabelText( QStringLiteral( "System %1 of %2\n%3" )
-                                       .arg( aDone + 1 )
-                                       .arg( aTotal )
-                                       .arg( aMessage ) );
-            QCoreApplication::processEvents();
-         }
-         return !analysing.wasCanceled();
+   SyncPlan plan;
+   runWorker( aParent, QStringLiteral( "Analysing" ), 0, [&]( const SyncProgress& aProgress ) {
+      plan = planSync( master, targetRoot, [&]( const QString& aMessage, int aDone, int aTotal ) {
+         return aProgress( QStringLiteral( "System %1 of %2\n%3" )
+                              .arg( aDone + 1 )
+                              .arg( aTotal )
+                              .arg( aMessage ) );
       } );
-   analysing.close();
+   } );
    if ( plan.canceled )
       return;
 
@@ -370,55 +351,20 @@ void syncToOtherFolder( QWidget* aParent, const QString& aMasterRoot )
    if ( chosen.systems.isEmpty() )
       return;
 
-   const int steps = syncStepCount( chosen );
-
-   QProgressDialog progress( QStringLiteral( "Syncing..." ), QStringLiteral( "Cancel" ), 0, steps,
-                             aParent );
-   progress.setWindowTitle( QStringLiteral( "Syncing" ) );
-   progress.setWindowModality( Qt::WindowModal );
-   progress.setMinimumDuration( 0 );
-   progress.setMinimumWidth( 420 );
-   progress.setAutoClose( false );
-   progress.setAutoReset( false );
-   progress.setValue( 0 );  // a QProgressDialog shows only once it gets a value
-
-   int done = 0;
-   const SyncReport report = applySync( chosen, [&]( const QString& aMessage ) {
-      progress.setValue( qMin( done++, steps ) );
-      progress.setLabelText( QStringLiteral( "Step %1 of %2\n%3" )
-                                .arg( qMin( done, steps ) )
-                                .arg( steps )
-                                .arg( aMessage ) );
-      QCoreApplication::processEvents();
-      return !progress.wasCanceled();
-   } );
-   progress.close();
+   SyncReport report;
+   runWorker( aParent, QStringLiteral( "Syncing" ), syncStepCount( chosen ),
+              [&]( const SyncProgress& aProgress ) { report = applySync( chosen, aProgress ); } );
 
    showSyncReport( aParent, report );
 }
 
-namespace {
-
-// Runs aWork on a worker thread under a progress dialog. Its callback returns false once the
-// user cancels. aMaximum 0 shows a busy bar.
 void runWorker( QWidget* aParent, const QString& aTitle, int aMaximum,
                 const std::function<void( const SyncProgress& )>& aWork )
 {
-   QProgressDialog dialog( aTitle, QStringLiteral( "Cancel" ), 0, aMaximum, aParent );
-   dialog.setWindowTitle( aTitle );
-   dialog.setWindowModality( Qt::WindowModal );
-   dialog.setMinimumDuration( 0 );
-   dialog.setMinimumWidth( 420 );
-   dialog.setAutoClose( false );
-   dialog.setAutoReset( false );
-   dialog.setValue( 0 );
-
    std::atomic<bool> canceled{ false };
    std::atomic<int> steps{ 0 };
    QMutex lock;
    QString message;
-   QObject::connect( &dialog, &QProgressDialog::canceled, &dialog,
-                     [&canceled] { canceled = true; } );
 
    const SyncProgress report = [&]( const QString& aMessage ) {
       {
@@ -432,21 +378,35 @@ void runWorker( QWidget* aParent, const QString& aTitle, int aMaximum,
    QThread* worker = QThread::create( [&] { aWork( report ); } );
    QEventLoop loop;
    QObject::connect( worker, &QThread::finished, &loop, &QEventLoop::quit );
-   QTimer repaint;
-   QObject::connect( &repaint, &QTimer::timeout, &dialog, [&] {
-      const QMutexLocker locker( &lock );
-      if ( aMaximum > 0 )
-         dialog.setValue( qMin( steps.load(), aMaximum ) );
-      dialog.setLabelText( message );
-   } );
-   repaint.start( 100 );
    worker->start();
-   loop.exec();
-   worker->wait();
+
+   // Not QProgressDialog::setMinimumDuration: until the dialog shows, the window is not modal and
+   // the nested loop would deliver clicks to the window under this suspended call.
+   if ( !worker->wait( QDeadlineTimer( 400 ) ) ) {
+      QProgressDialog dialog( aTitle, QStringLiteral( "Cancel" ), 0, aMaximum, aParent );
+      dialog.setWindowTitle( aTitle );
+      dialog.setWindowModality( Qt::WindowModal );
+      dialog.setMinimumDuration( 0 );
+      dialog.setMinimumWidth( 420 );
+      dialog.setAutoClose( false );
+      dialog.setAutoReset( false );
+      dialog.setValue( 0 );
+      QObject::connect( &dialog, &QProgressDialog::canceled, &dialog,
+                        [&canceled] { canceled = true; } );
+
+      QTimer repaint;
+      QObject::connect( &repaint, &QTimer::timeout, &dialog, [&] {
+         const QMutexLocker locker( &lock );
+         if ( aMaximum > 0 )
+            dialog.setValue( qMin( steps.load(), aMaximum ) );
+         dialog.setLabelText( message );
+      } );
+      repaint.start( 100 );
+      loop.exec();
+      worker->wait();
+   }
    delete worker;
 }
-
-}  // namespace
 
 QString pullFromOtherInstance( QWidget* aParent, const QString& aOpenRoot )
 {
@@ -488,17 +448,9 @@ QString pullFromOtherInstance( QWidget* aParent, const QString& aOpenRoot )
    SyncReport report;
    runWorker( aParent, QStringLiteral( "Syncing" ), syncStepCount( chosen ),
               [&]( const SyncProgress& aProgress ) {
-                 for ( const SystemPlan& system : chosen.systems ) {
-                    if ( system.isEmpty() )
-                       continue;
-                    report.systems.append( applySystem(
-                       system, aProgress,
-                       prepared.sources.value( system.pair.source.folderName ).get() ) );
-                    if ( report.systems.last().canceled ) {
-                       report.canceled = true;
-                       break;
-                    }
-                 }
+                 report = applySync( chosen, aProgress, [&]( const SystemPlan& aSystem ) {
+                    return prepared.sources.value( aSystem.pair.source.folderName ).get();
+                 } );
               } );
 
    showSyncReport( aParent, report );

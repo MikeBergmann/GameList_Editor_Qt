@@ -80,6 +80,7 @@ ShareServer::ShareServer( QVector<SystemEntry> aSystems, QObject* aParent )
 
 ShareServer::~ShareServer()
 {
+   FStopping = true;
    stop();
    for ( QThread* thread : std::as_const( FThreads ) ) {
       thread->wait();
@@ -215,7 +216,9 @@ void ShareServer::whenReady( int aSystem, const std::function<void()>& aDone )
    // Hashing a library takes seconds; the event loop (and on Android the UI) must not wait.
    const auto result = std::make_shared<Result<SystemSnapshot>>( Error{ QString() } );
    const SystemEntry entry = FSystems.at( aSystem );
-   QThread* thread = QThread::create( [entry, result] { *result = buildSnapshot( entry ); } );
+   const auto keepGoing = [this] { return !FStopping.load(); };
+   QThread* thread = QThread::create(
+      [entry, result, keepGoing] { *result = buildSnapshot( entry, false, keepGoing ); } );
    FThreads.append( thread );
    const int generation = FGeneration;
    connect( thread, &QThread::finished, this, [this, aSystem, result, thread, generation] {

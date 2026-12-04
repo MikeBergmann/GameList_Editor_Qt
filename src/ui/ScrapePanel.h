@@ -8,6 +8,7 @@
 #include <QImage>
 #include <QWidget>
 
+#include <atomic>
 #include <functional>
 #include <memory>
 
@@ -63,6 +64,7 @@ private:
    void buildLayout();
    void setBusy( bool aBusy );
    void requestScrape();
+   void sendScrapeRequest();
    void save();
    void finishSave( const QString& aVideoPath );
    void selectPicture( const QImage& aImage );
@@ -78,7 +80,6 @@ private:
    void applySource();
    void refreshLaunchBox();
    void requestLaunchBox();
-   void buildLaunchBoxIndex( const QString& aPlatform );
    void lookupLaunchBox();
    void pickLaunchBoxGame( const LaunchBoxQuery& aQuery );
 
@@ -101,10 +102,10 @@ private:
 
    Scraper FScraper;
    LaunchBoxDump FDump;
-   // One platform's index at a time; the Arcade one is the biggest.
+   // The index the current lookup uses; the dump owns the one kept between scrapes.
    std::shared_ptr<const LaunchBoxDb> FLbIndex;
-   QString FLbPlatform;
-   QThread* FIndexThread = nullptr;
+   QThread* FHashThread = nullptr;
+   std::atomic<bool> FCancel{ false };
 
    // The ScreenScraper name search: the open picker (null if none), what it lists, and
    // whether a reply is still wanted.

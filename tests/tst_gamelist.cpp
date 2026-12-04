@@ -820,20 +820,54 @@ TEST( Gamelist, WritesFollowAPartlyExistingFolderUnderDifferentCase )
    EXPECT_FALSE( QFileInfo::exists( fixture.path( "snes/media" ) ) ) << "no second folder";
 }
 
-TEST( Gamelist, HashesAreComputedOnDemandAndAnOrphanHashesToNothing )
+TEST( Gamelist, SetMissingHashesFillsOnlyTheEmptyFields )
 {
    Fixture fixture;
    Gamelist list;
    ASSERT_TRUE( list.load( fixture.snes ) );
+   const QString rom = list.at( 0 ).physicalRomPath;
 
-   list.ensureHashes( 0 );
-   EXPECT_EQ( list.at( 0 ).crc32, fileCrc32( fixture.path( "snes/Sonic.zip" ) ) );
+   list.setMissingHashes( 0, rom, { QStringLiteral( "11111111" ), {}, {} } );
+   list.setMissingHashes( 0, rom,
+                          { QStringLiteral( "22222222" ), QStringLiteral( "MD5" ),
+                            QStringLiteral( "SHA1" ) } );
+
+   EXPECT_EQ( list.at( 0 ).crc32, QStringLiteral( "11111111" ) ) << "a stored hash wins";
+   EXPECT_EQ( list.at( 0 ).md5, QStringLiteral( "MD5" ) );
+   EXPECT_EQ( list.at( 0 ).sha1, QStringLiteral( "SHA1" ) );
+}
+
+TEST( Gamelist, SetMissingHashesLeavesAnotherGameAlone )
+{
+   Fixture fixture;
+   Gamelist list;
+   ASSERT_TRUE( list.load( fixture.snes ) );
+   const FileHashes hashes{ QStringLiteral( "11111111" ), QStringLiteral( "MD5" ),
+                            QStringLiteral( "SHA1" ) };
+
+   list.setMissingHashes( 1, list.at( 0 ).physicalRomPath, hashes );
+   list.setMissingHashes( 99, list.at( 0 ).physicalRomPath, hashes );
+
+   EXPECT_TRUE( list.at( 1 ).crc32.isEmpty() ) << "the path names game 0, not game 1";
+   EXPECT_TRUE( list.at( 0 ).crc32.isEmpty() );
+}
+
+TEST( Gamelist, AnOrphanGetsEmptyHashes )
+{
+   Fixture fixture;
+   Gamelist list;
+   ASSERT_TRUE( list.load( fixture.snes ) );
+   const QString rom = list.at( 2 ).physicalRomPath;
+
+   list.setMissingHashes( 2, rom, fileHashes( rom ).value() );
+   EXPECT_TRUE( list.at( 2 ).crc32.isEmpty() );
+   EXPECT_TRUE( list.at( 2 ).md5.isEmpty() );
+
+   const QString sonic = list.at( 0 ).physicalRomPath;
+   list.setMissingHashes( 0, sonic, fileHashes( sonic ).value() );
+   EXPECT_EQ( list.at( 0 ).crc32.size(), 8 );
    EXPECT_EQ( list.at( 0 ).md5.size(), 32 );
    EXPECT_EQ( list.at( 0 ).sha1.size(), 40 );
-
-   // A ROM that has vanished hashes to an empty string rather than failing.
-   list.ensureHashes( 2 );
-   EXPECT_TRUE( list.at( 2 ).crc32.isEmpty() );
 }
 
 TEST( Gamelist, UnlistedRomsAreTheFilesNoGameCoversAndNoMedia )

@@ -547,13 +547,15 @@ SystemReport applySystem( const SystemPlan& aPlan, const SyncProgress& aProgress
    return report;
 }
 
-SyncReport applySync( const SyncPlan& aPlan, const SyncProgress& aProgress )
+SyncReport applySync( const SyncPlan& aPlan, const SyncProgress& aProgress,
+                      const std::function<MasterSource*( const SystemPlan& )>& aSourceOf )
 {
    SyncReport report;
    for ( const SystemPlan& system : aPlan.systems ) {
       if ( system.isEmpty() )
          continue;
-      report.systems.append( applySystem( system, aProgress ) );
+      report.systems.append(
+         applySystem( system, aProgress, aSourceOf ? aSourceOf( system ) : nullptr ) );
       if ( report.systems.last().canceled ) {
          report.canceled = true;
          break;

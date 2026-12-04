@@ -227,23 +227,32 @@ QString fileHash( const QString& aPath, QCryptographicHash::Algorithm aAlgorithm
    return QString::fromLatin1( hash.result().toHex() ).toUpper();
 }
 
-// Qt has no CRC32, so this is zlib's - already a dependency of Qt6Core.
-QString fileCrc32( const QString& aPath )
+std::optional<FileHashes> fileHashes( const QString& aPath,
+                                      const std::function<bool()>& aKeepGoing )
 {
    QFile file( aPath );
    if ( !file.open( QIODevice::ReadOnly ) )
-      return {};
+      return FileHashes();
 
+   // Qt has no CRC32, so this is zlib's - already a dependency of Qt6Core.
+   QCryptographicHash md5( QCryptographicHash::Md5 );
+   QCryptographicHash sha1( QCryptographicHash::Sha1 );
    uLong crc = crc32( 0, nullptr, 0 );
    QByteArray chunk( Cst_ChunkSize, '\0' );
    for ( qint64 read = file.read( chunk.data(), chunk.size() ); read > 0;
          read = file.read( chunk.data(), chunk.size() ) ) {
+      if ( aKeepGoing && !aKeepGoing() )
+         return std::nullopt;
+      md5.addData( QByteArrayView( chunk.constData(), read ) );
+      sha1.addData( QByteArrayView( chunk.constData(), read ) );
       crc = crc32( crc, reinterpret_cast<const Bytef*>( chunk.constData() ),
                    static_cast<uInt>( read ) );
    }
 
    if ( file.error() != QFileDevice::NoError )
-      return {};
+      return FileHashes();
 
-   return QString::number( crc, 16 ).toUpper().rightJustified( 8, QLatin1Char( '0' ) );
+   return FileHashes{ QString::number( crc, 16 ).toUpper().rightJustified( 8, QLatin1Char( '0' ) ),
+                      QString::fromLatin1( md5.result().toHex() ).toUpper(),
+                      QString::fromLatin1( sha1.result().toHex() ).toUpper() };
 }

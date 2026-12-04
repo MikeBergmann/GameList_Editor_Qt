@@ -118,7 +118,12 @@ TEST( PathUtil, HashesAreUppercaseHex )
               QStringLiteral( "900150983CD24FB0D6963F7D28E17F72" ) );
    EXPECT_EQ( fileHash( romPath, QCryptographicHash::Sha1 ),
               QStringLiteral( "A9993E364706816ABA3E25717850C26C9CD0D89D" ) );
-   EXPECT_EQ( fileCrc32( romPath ), QStringLiteral( "352441C2" ) );
+
+   const std::optional<FileHashes> hashes = fileHashes( romPath );
+   ASSERT_TRUE( hashes );
+   EXPECT_EQ( hashes->crc32, QStringLiteral( "352441C2" ) );
+   EXPECT_EQ( hashes->md5, fileHash( romPath, QCryptographicHash::Md5 ) );
+   EXPECT_EQ( hashes->sha1, fileHash( romPath, QCryptographicHash::Sha1 ) );
 }
 
 // Orphan ROMs are routine here, so a missing file has to come back empty rather
@@ -128,7 +133,21 @@ TEST( PathUtil, HashesAreEmptyForAnUnreadableFile )
    const QString missing = QStringLiteral( "/nonexistent/absent.bin" );
 
    EXPECT_TRUE( fileHash( missing, QCryptographicHash::Md5 ).isEmpty() );
-   EXPECT_TRUE( fileCrc32( missing ).isEmpty() );
+   const std::optional<FileHashes> hashes = fileHashes( missing );
+   ASSERT_TRUE( hashes );
+   EXPECT_TRUE( hashes->crc32.isEmpty() );
+   EXPECT_TRUE( hashes->md5.isEmpty() );
+   EXPECT_TRUE( hashes->sha1.isEmpty() );
+}
+
+TEST( PathUtil, FileHashesStopsWhenToldTo )
+{
+   QTemporaryDir dir;
+   const QString path = dir.filePath( QStringLiteral( "rom.bin" ) );
+   writeFile( path, "abc" );
+
+   EXPECT_FALSE( fileHashes( path, [] { return false; } ) );
+   EXPECT_TRUE( fileHashes( path, [] { return true; } ) );
 }
 
 }  // namespace

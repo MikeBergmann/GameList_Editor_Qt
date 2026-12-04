@@ -1160,20 +1160,21 @@ Result<> Gamelist::removeGames( const QVector<int>& aIndexes )
    return {};
 }
 
-void Gamelist::ensureHashes( int aIndex )
+void Gamelist::setMissingHashes( int aIndex, const QString& aRomPath, const FileHashes& aHashes )
 {
    if ( aIndex < 0 || aIndex >= FEntries.size() )
       return;
 
    Game& game = FEntries[aIndex].game;
+   if ( game.physicalRomPath != aRomPath )
+      return;
 
-   // An orphan (unreadable ROM) hashes to the empty string.
    if ( game.md5.isEmpty() )
-      game.md5 = fileHash( game.physicalRomPath, QCryptographicHash::Md5 );
+      game.md5 = aHashes.md5;
    if ( game.sha1.isEmpty() )
-      game.sha1 = fileHash( game.physicalRomPath, QCryptographicHash::Sha1 );
+      game.sha1 = aHashes.sha1;
    if ( game.crc32.isEmpty() )
-      game.crc32 = fileCrc32( game.physicalRomPath );
+      game.crc32 = aHashes.crc32;
 }
 
 Result<> applyScrape( Gamelist& aList, int aIndex, const GameFields& aFields, bool aSaveFields,

@@ -1,7 +1,9 @@
 #pragma once
 
+#include "Sync.h"
 #include "Systems.h"
 
+#include <functional>
 #include <optional>
 
 #include <QStringList>
@@ -30,6 +32,11 @@ ViewUpdate renameMediaAfterRoms( QWidget* aParent, Gamelist& aGamelist );
 ViewUpdate shrinkLargeImages( QWidget* aParent, Gamelist& aGamelist );
 ViewUpdate deleteOrphans( QWidget* aParent, Gamelist& aGamelist );
 ViewUpdate deleteDuplicates( QWidget* aParent, Gamelist& aGamelist );
+
+// Runs aWork on a worker thread under a progress dialog. Its callback returns false once the
+// user cancels. aMaximum 0 shows a busy bar. Work done within 400 ms shows no dialog.
+void runWorker( QWidget* aParent, const QString& aTitle, int aMaximum,
+                const std::function<void( const SyncProgress& )>& aWork );
 
 // Asks which system the folder is, saves the mapping and returns the kind (skOther forgets
 // it). Empty when the user cancels or the folder name is already a known system.

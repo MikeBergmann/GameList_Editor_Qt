@@ -3,10 +3,15 @@
 #include "GamesController.h"
 #include "LibraryController.h"
 #include "MediaOps.h"
+#include "PathUtil.h"
+#include "Worker.h"
 
 #include <QDesktopServices>
 #include <QThread>
 #include <QUrl>
+
+#include <memory>
+#include <optional>
 
 namespace {
 
@@ -107,6 +112,7 @@ bool GameEditController::openVideoExternally() const
 
 GameEditController::~GameEditController()
 {
+   FCancel = true;
    if ( FHashThread )
       FHashThread->wait();
 }
@@ -135,22 +141,25 @@ QVariantMap GameEditController::info() const
 
 void GameEditController::computeHashes()
 {
-   Gamelist* list = FLibrary->gamelist();
    const Game* current = game();
-   if ( FHashThread || !list || !current || current->isOrphan )
+   if ( FHashThread || !current || current->isOrphan )
       return;
 
    // A large disc image would run into Android's ~5 s ANR limit on the UI thread.
    const int index = FIndex;
-   FHashThread = QThread::create( [list, index] { list->ensureHashes( index ); } );
-   FHashThread->setParent( this );
-   connect( FHashThread, &QThread::finished, this, [this] {
-      FHashThread->deleteLater();
-      FHashThread = nullptr;
-      emit infoChanged();
-   } );
-   emit infoChanged();  // before start(): the thread writes the hashes into the Game
-   FHashThread->start();
+   const QString path = current->physicalRomPath;
+   const auto hashes = std::make_shared<std::optional<FileHashes>>();
+   const auto keepGoing = [this] { return !FCancel.load(); };
+   FCancel = false;
+   FHashThread = runOnWorker(
+      this, [path, hashes, keepGoing] { *hashes = fileHashes( path, keepGoing ); },
+      [this, index, path, hashes] {
+         FHashThread = nullptr;
+         if ( Gamelist* list = FLibrary->gamelist(); list && *hashes )
+            list->setMissingHashes( index, path, **hashes );
+         emit infoChanged();
+      } );
+   emit infoChanged();
 }
 
 void GameEditController::setField( const QString& aKey, const QVariant& aValue )
