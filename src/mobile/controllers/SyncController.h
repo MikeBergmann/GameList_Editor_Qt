@@ -109,7 +109,6 @@ private:
    QVector<FoundShare> otherShares() const;
    SyncProgress relay( bool aCount );
 
-
    LibraryController* FLibrary;
    KeepAwake FKeepAwake = nullptr;
 

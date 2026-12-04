@@ -164,7 +164,7 @@ void LaunchBoxDump::withIndex( const QString& aPlatform, IndexDone aDone )
       return;
    }
    if ( FBusy ) {
-      aDone( Error{ QStringLiteral( "The LaunchBox DB is being read." ) } );
+      aDone( Error{ QStringLiteral( "The LaunchBox DB is busy. Try again in a moment." ) } );
       return;
    }
 

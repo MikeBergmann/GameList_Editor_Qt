@@ -246,6 +246,11 @@ void ScrapeController::refreshLaunchBox()
 {
    if ( FBusy )
       return;
+   // The dump may still be reading an index for a scrape that reset() dropped.
+   if ( FDump.busy() ) {
+      fail( QStringLiteral( "The LaunchBox DB is busy. Try again in a moment." ) );
+      return;
+   }
    applyNetworkSettings();
    FError.clear();
    FNote.clear();
@@ -304,6 +309,7 @@ void ScrapeController::reset()
    FCandidates.clear();
    FCandidateRows.clear();
    FBusy = false;
+   FCancel = true;
 
    emit resultChanged();
    emit picturesChanged();
@@ -380,11 +386,6 @@ void ScrapeController::scrape()
 
    if ( FSource == LaunchBox ) {
       requestLaunchBox();
-      return;
-   }
-
-   if ( !FManualCrc.isEmpty() ) {
-      sendRequest();
       return;
    }
 

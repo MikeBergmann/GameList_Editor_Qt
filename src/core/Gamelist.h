@@ -66,6 +66,7 @@ using MediaProgress = std::function<bool( const MediaCopy& )>;
 // does not read aSuffix.
 QString esdeMediaSuffix( bool aIsImage, const QString& aSuffix );
 
+// Not thread-safe: use a Gamelist only from its owner's thread. Workers get copies of paths.
 class Gamelist
 {
 public:
