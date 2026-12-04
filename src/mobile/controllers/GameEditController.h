@@ -7,6 +7,7 @@
 #include <QString>
 #include <QUrl>
 #include <QVariantMap>
+#include <atomic>
 #include <functional>
 
 class GamesController;
@@ -97,5 +98,6 @@ private:
    QString FError;
    int FMediaVersion = 0;
    QThread* FHashThread = nullptr;
+   std::atomic<bool> FCancel{ false };
    std::function<bool( const QString& )> FOpener;
 };

@@ -108,7 +108,7 @@ private:
    void awake();
    QVector<FoundShare> otherShares() const;
    SyncProgress relay( bool aCount );
-   void run( const std::function<void()>& aWork, const std::function<void()>& aDone );
+
 
    LibraryController* FLibrary;
    KeepAwake FKeepAwake = nullptr;

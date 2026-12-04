@@ -10,6 +10,7 @@
 #include <QStringList>
 #include <QVariantMap>
 
+#include <atomic>
 #include <memory>
 
 class GamesController;
@@ -139,7 +140,6 @@ signals:
 private:
    void sendRequest();
    void requestLaunchBox();
-   void buildLaunchBoxIndex( const QString& aPlatform );
    void lookupLaunchBox();
    void showLaunchBoxCandidates( const QString& aText );
    void fail( const QString& aMessage );
@@ -161,7 +161,7 @@ private:
    Scraper FScraper;
 
    QThread* FHashThread = nullptr;
-   QThread* FIndexThread = nullptr;
+   std::atomic<bool> FCancel{ false };
    bool FBusy = false;
    bool FHasResult = false;
    QString FError;
@@ -195,8 +195,7 @@ private:
    QString FNote;
    LaunchBoxDump FDump;
    int FDumpProgress = -1;
-   std::shared_ptr<LaunchBoxDb> FLbIndex;
-   QString FLbPlatform;
+   std::shared_ptr<const LaunchBoxDb> FLbIndex;
    LaunchBoxQuery FLbQuery;
    QVector<LaunchBoxCandidate> FLbCandidates;
    bool FLbPicking = false;

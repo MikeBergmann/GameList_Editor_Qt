@@ -10,6 +10,7 @@
 #include <QThread>
 #include <QVector>
 
+#include <atomic>
 #include <functional>
 #include <optional>
 
@@ -68,4 +69,5 @@ private:
    QString FCode;
    int FWrongCodes = 0;
    int FGeneration = 0;  // a snapshot built for an earlier start() is dropped
+   std::atomic<bool> FStopping{ false };
 };

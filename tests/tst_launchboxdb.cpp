@@ -464,6 +464,18 @@ TEST( LaunchBoxDb, LoadDumpNamesTheFileItCannotOpen )
    EXPECT_FALSE( db.loadDump( absent, absent, absent, Nes ) );
 }
 
+TEST( LaunchBoxDb, LoadDumpStopsWhenToldTo )
+{
+   QTemporaryDir dir;
+   writeFile( dir.filePath( QStringLiteral( "Metadata.xml" ) ), kMetadata );
+
+   LaunchBoxDb db;
+   const Result<> stopped = db.loadDump( dir.filePath( QStringLiteral( "Metadata.xml" ) ), {}, {},
+                                         Nes, [] { return false; } );
+   ASSERT_FALSE( stopped );
+   EXPECT_EQ( db.gameCount(), 0 );
+}
+
 TEST( LaunchBoxDb, BrokenXmlIsAnErrorAndLeavesNoGames )
 {
    LaunchBoxDb db = nesDb();

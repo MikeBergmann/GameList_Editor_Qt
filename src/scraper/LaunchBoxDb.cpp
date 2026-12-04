@@ -9,6 +9,7 @@
 #include <QXmlStreamReader>
 
 #include <algorithm>
+#include <functional>
 #include <initializer_list>
 #include <numeric>
 
@@ -93,12 +94,15 @@ Fields readFields( QXmlStreamReader& aXml, std::initializer_list<const char*> aW
 // aHandler( xml ) is called at each record under the root and returns whether it read the
 // record with readFields; an unread record is skipped.
 template <typename Handler>
-Result<> forEachRecord( QIODevice& aDevice, Handler aHandler )
+Result<> forEachRecord( QIODevice& aDevice, const std::function<bool()>& aKeepGoing,
+                        Handler aHandler )
 {
    QXmlStreamReader xml( &aDevice );
    if ( !xml.readNextStartElement() )
       return Error{ QStringLiteral( "Not a LaunchBox XML file: %1" ).arg( xml.errorString() ) };
    while ( xml.readNextStartElement() ) {
+      if ( aKeepGoing && !aKeepGoing() )
+         return Error{ QStringLiteral( "Canceled." ) };
       if ( !aHandler( xml ) )
          xml.skipCurrentElement();
    }
@@ -213,7 +217,8 @@ QString launchBoxNameKey( const QString& aName )
    return key;
 }
 
-Result<> LaunchBoxDb::loadMetadata( QIODevice& aDevice, const QString& aPlatform )
+Result<> LaunchBoxDb::loadMetadata( QIODevice& aDevice, const QString& aPlatform,
+                                    const std::function<bool()>& aKeepGoing )
 {
    FGames.clear();
    FByKey.clear();
@@ -229,7 +234,7 @@ Result<> LaunchBoxDb::loadMetadata( QIODevice& aDevice, const QString& aPlatform
    };
 
    QHash<QString, int> byId;
-   const Result<> first = forEachRecord( aDevice, [&]( QXmlStreamReader& aXml ) {
+   const Result<> first = forEachRecord( aDevice, aKeepGoing, [&]( QXmlStreamReader& aXml ) {
       if ( aXml.name() != QLatin1String( "Game" ) )
          return false;
       const Fields f = readFields( aXml, { "DatabaseID", "Name", "Platform", "ReleaseDate",
@@ -265,7 +270,7 @@ Result<> LaunchBoxDb::loadMetadata( QIODevice& aDevice, const QString& aPlatform
       return fail( Error{ aDevice.errorString() } );
    // Alternate names and images carry no platform, only the game's id: keep the ones whose
    // id the first pass found. Two passes because the document order is not a contract.
-   const Result<> second = forEachRecord( aDevice, [&]( QXmlStreamReader& aXml ) {
+   const Result<> second = forEachRecord( aDevice, aKeepGoing, [&]( QXmlStreamReader& aXml ) {
       const bool isAlt = aXml.name() == QLatin1String( "GameAlternateName" );
       if ( !isAlt && aXml.name() != QLatin1String( "GameImage" ) )
          return false;
@@ -293,12 +298,13 @@ Result<> LaunchBoxDb::loadMetadata( QIODevice& aDevice, const QString& aPlatform
    return {};
 }
 
-Result<> LaunchBoxDb::loadFiles( QIODevice& aDevice, const QString& aPlatform )
+Result<> LaunchBoxDb::loadFiles( QIODevice& aDevice, const QString& aPlatform,
+                                 const std::function<bool()>& aKeepGoing )
 {
    FFiles.clear();
    if ( const Result<> ok = checkSeekable( aDevice ); !ok )
       return ok;
-   const Result<> done = forEachRecord( aDevice, [&]( QXmlStreamReader& aXml ) {
+   const Result<> done = forEachRecord( aDevice, aKeepGoing, [&]( QXmlStreamReader& aXml ) {
       if ( aXml.name() != QLatin1String( "File" ) )
          return false;
       const Fields f = readFields( aXml, { "FileName", "Platform", "GameName" } );
@@ -312,12 +318,12 @@ Result<> LaunchBoxDb::loadFiles( QIODevice& aDevice, const QString& aPlatform )
    return done;
 }
 
-Result<> LaunchBoxDb::loadMame( QIODevice& aDevice )
+Result<> LaunchBoxDb::loadMame( QIODevice& aDevice, const std::function<bool()>& aKeepGoing )
 {
    FMame.clear();
    if ( const Result<> ok = checkSeekable( aDevice ); !ok )
       return ok;
-   const Result<> done = forEachRecord( aDevice, [&]( QXmlStreamReader& aXml ) {
+   const Result<> done = forEachRecord( aDevice, aKeepGoing, [&]( QXmlStreamReader& aXml ) {
       if ( aXml.name() != QLatin1String( "MameFile" ) )
          return false;
       const Fields f = readFields( aXml, { "FileName", "Name" } );
@@ -331,7 +337,8 @@ Result<> LaunchBoxDb::loadMame( QIODevice& aDevice )
 }
 
 Result<> LaunchBoxDb::loadDump( const QString& aMetadata, const QString& aFiles,
-                                const QString& aMame, const QString& aPlatform )
+                                const QString& aMame, const QString& aPlatform,
+                                const std::function<bool()>& aKeepGoing )
 {
    const auto load = []( const QString& aPath, const auto& aRead ) -> Result<> {
       QFile file( aPath );
@@ -341,17 +348,19 @@ Result<> LaunchBoxDb::loadDump( const QString& aMetadata, const QString& aFiles,
    };
 
    if ( const Result<> ok =
-           load( aMetadata, [&]( QIODevice& aIn ) { return loadMetadata( aIn, aPlatform ); } );
+           load( aMetadata,
+                 [&]( QIODevice& aIn ) { return loadMetadata( aIn, aPlatform, aKeepGoing ); } );
         !ok )
       return ok;
    // Only Arcade needs the ROM-name tables; everywhere else they add nothing.
    if ( aPlatform != QLatin1String( "Arcade" ) )
       return {};
    if ( const Result<> ok =
-           load( aFiles, [&]( QIODevice& aIn ) { return loadFiles( aIn, aPlatform ); } );
+           load( aFiles,
+                 [&]( QIODevice& aIn ) { return loadFiles( aIn, aPlatform, aKeepGoing ); } );
         !ok )
       return ok;
-   return load( aMame, [&]( QIODevice& aIn ) { return loadMame( aIn ); } );
+   return load( aMame, [&]( QIODevice& aIn ) { return loadMame( aIn, aKeepGoing ); } );
 }
 
 Result<LaunchBoxMatch> LaunchBoxDb::find( const LaunchBoxQuery& aQuery ) const

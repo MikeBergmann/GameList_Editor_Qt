@@ -10,6 +10,8 @@
 #include <QStringList>
 #include <QVector>
 
+#include <functional>
+
 // Offline lookup in LaunchBox's metadata dump (Metadata.xml, Files.xml, Mame.xml), for one
 // platform at a time. Reads plain XML from a seekable device; downloading and unzipping are not
 // here.
@@ -43,15 +45,18 @@ struct LaunchBoxCandidate
 class LaunchBoxDb
 {
 public:
-   // Replaces the games. Two passes, so aDevice must be seekable.
-   Result<> loadMetadata( QIODevice& aDevice, const QString& aPlatform );
+   // Replaces the games. Two passes, so aDevice must be seekable. aKeepGoing returning false
+   // stops with an Error "Canceled."; the same goes for the other loaders.
+   Result<> loadMetadata( QIODevice& aDevice, const QString& aPlatform,
+                          const std::function<bool()>& aKeepGoing = {} );
    // Arcade only: ROM file name to the title it is known by.
-   Result<> loadFiles( QIODevice& aDevice, const QString& aPlatform );
-   Result<> loadMame( QIODevice& aDevice );
+   Result<> loadFiles( QIODevice& aDevice, const QString& aPlatform,
+                       const std::function<bool()>& aKeepGoing = {} );
+   Result<> loadMame( QIODevice& aDevice, const std::function<bool()>& aKeepGoing = {} );
 
    // The three dump files for one platform; Files.xml and Mame.xml are read for Arcade only.
    Result<> loadDump( const QString& aMetadata, const QString& aFiles, const QString& aMame,
-                      const QString& aPlatform );
+                      const QString& aPlatform, const std::function<bool()>& aKeepGoing = {} );
 
    int gameCount() const { return static_cast<int>( FGames.size() ); }
 

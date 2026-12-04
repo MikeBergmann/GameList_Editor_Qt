@@ -12,6 +12,7 @@
 #include "PathUtil.h"
 #include "Resources.h"
 #include "ScrapePanel.h"
+#include "SystemActions.h"
 
 #include <QAction>
 #include <QCheckBox>
@@ -34,6 +35,8 @@
 #include <QSplitter>
 #include <QTabWidget>
 #include <QVBoxLayout>
+
+#include <optional>
 
 namespace {
 
@@ -846,8 +849,17 @@ void Frm_Editor::showMoreInfos( int aIndex )
                             "On a large ROM that can take a moment. Calculate them now?" ) ) ==
             QMessageBox::Yes;
 
-      if ( compute )
-         FGamelist.ensureHashes( aIndex );
+      if ( compute ) {
+         const QString path = game.physicalRomPath;
+         const QString romName = game.romName();
+         std::optional<FileHashes> hashes;
+         runWorker( this, QStringLiteral( "Calculating hashes" ), 0,
+                    [&]( const SyncProgress& aProgress ) {
+                       hashes = fileHashes( path, [&] { return aProgress( romName ); } );
+                    } );
+         if ( hashes )
+            FGamelist.setMissingHashes( aIndex, path, *hashes );
+      }
    }
 
    Frm_MoreInfos( this ).Execute( FGamelist.at( aIndex ), FGamelist.system().gamelistPath );

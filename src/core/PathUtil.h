@@ -7,6 +7,7 @@
 #include <QString>
 
 #include <functional>
+#include <optional>
 
 // Gamelists often come from Windows, so a link's case may not match the disk.
 // This is the one choke point that falls back to a case-insensitive match.
@@ -65,4 +66,11 @@ QByteArray wrapInRoot( const QByteArray& aXml, QLatin1StringView aRoot );
 // Uppercase hex, matching the values already stored in existing gamelists.
 // Empty if the file cannot be read.
 QString fileHash( const QString& aPath, QCryptographicHash::Algorithm aAlgorithm );
-QString fileCrc32( const QString& aPath );
+
+struct FileHashes
+{
+   QString crc32, md5, sha1;  // uppercase hex; all empty if unreadable
+};
+// One read of the file feeds all three. Empty when aKeepGoing returned false.
+std::optional<FileHashes> fileHashes( const QString& aPath,
+                                      const std::function<bool()>& aKeepGoing = {} );

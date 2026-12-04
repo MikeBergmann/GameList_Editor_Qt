@@ -2,6 +2,7 @@
 
 #include "Game.h"
 #include "NameEdit.h"
+#include "PathUtil.h"
 #include "Resources.h"
 #include "Result.h"
 #include "Systems.h"
@@ -138,7 +139,9 @@ public:
    // Compares files on disk, not link text.
    bool fileShared( int aIndex, const QString& aPhysicalPath, bool aIsImage ) const;
 
-   void ensureHashes( int aIndex );
+   // Fills the hashes the game lacks, if aIndex is still the game whose ROM is aRomPath; a reload,
+   // removal or reorder in between leaves the list alone. For hashes computed off the UI thread.
+   void setMissingHashes( int aIndex, const QString& aRomPath, const FileHashes& aHashes );
 
    // Child text as it is in the DOM, not the Game. Empty if absent.
    QString domText( int aIndex, QLatin1StringView aName ) const;

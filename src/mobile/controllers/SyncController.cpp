@@ -5,6 +5,7 @@
 #include "ShareDiscovery.h"
 #include "ShareServer.h"
 #include "SyncText.h"
+#include "Worker.h"
 
 #include <QHostAddress>
 #include <QNetworkInterface>
@@ -214,19 +215,6 @@ SyncProgress SyncController::relay( bool aCount )
    };
 }
 
-void SyncController::run( const std::function<void()>& aWork, const std::function<void()>& aDone )
-{
-   FCancel = false;
-   FThread = QThread::create( aWork );
-   FThread->setParent( this );
-   connect( FThread, &QThread::finished, this, [this, aDone] {
-      FThread->deleteLater();
-      FThread = nullptr;
-      aDone();
-   } );
-   FThread->start();
-}
-
 bool SyncController::startSharing()
 {
    if ( FBusy || FServer ) {
@@ -320,30 +308,33 @@ void SyncController::pull( const QString& aHost, int aPort, const QString& aCode
    const ShareClient* client = FClient.get();
    const QString root = FTargetRoot;
    const SyncProgress progress = relay( false );
-   run( [result, client, root, progress] { *result = planRemote( *client, root, progress ); },
-        [this, result] {
-           FRemote = std::move( *result );
-           setBusy( false );
-           if ( FRemote.plan.canceled ) {
-              fail( QStringLiteral( "Canceled." ) );
-              emit planned( false );
-              return;
-           }
-           if ( !FRemote.error.isEmpty() ) {
-              fail( FRemote.error );
-              emit planned( false );
-              return;
-           }
+   FCancel = false;
+   FThread = runOnWorker(
+      this, [result, client, root, progress] { *result = planRemote( *client, root, progress ); },
+      [this, result] {
+         FThread = nullptr;
+         FRemote = std::move( *result );
+         setBusy( false );
+         if ( FRemote.plan.canceled ) {
+            fail( QStringLiteral( "Canceled." ) );
+            emit planned( false );
+            return;
+         }
+         if ( !FRemote.error.isEmpty() ) {
+            fail( FRemote.error );
+            emit planned( false );
+            return;
+         }
 
-           for ( const SystemPlan& system : std::as_const( FRemote.plan.systems ) ) {
-              FItems.append( QVariantMap{ { QStringLiteral( "text" ), describe( system ) },
-                                          { QStringLiteral( "details" ), syncDetails( system ) },
-                                          { QStringLiteral( "enabled" ), !system.isEmpty() } } );
-           }
-           FNotes = notesOf( FRemote.plan );
-           emit itemsChanged();
-           emit planned( true );
-        } );
+         for ( const SystemPlan& system : std::as_const( FRemote.plan.systems ) ) {
+            FItems.append( QVariantMap{ { QStringLiteral( "text" ), describe( system ) },
+                                        { QStringLiteral( "details" ), syncDetails( system ) },
+                                        { QStringLiteral( "enabled" ), !system.isEmpty() } } );
+         }
+         FNotes = notesOf( FRemote.plan );
+         emit itemsChanged();
+         emit planned( true );
+      } );
 }
 
 void SyncController::apply( const QVariantList& aRows )
@@ -368,19 +359,16 @@ void SyncController::apply( const QVariantList& aRows )
    const auto report = std::make_shared<SyncReport>();
    const auto sources = FRemote.sources;
    const SyncProgress progress = relay( true );
-   run(
+   FCancel = false;
+   FThread = runOnWorker(
+      this,
       [chosen, report, sources, progress] {
-         for ( const SystemPlan& system : chosen->systems ) {
-            report->systems.append(
-               applySystem( system, progress,
-                            sources.value( system.pair.source.folderName ).get() ) );
-            if ( report->systems.last().canceled ) {
-               report->canceled = true;
-               break;
-            }
-         }
+         *report = applySync( *chosen, progress, [&sources]( const SystemPlan& aSystem ) {
+            return sources.value( aSystem.pair.source.folderName ).get();
+         } );
       },
       [this, report] {
+         FThread = nullptr;
          FProgress = FTotal;
          setBusy( false );
          FLibrary->openRoot( FTargetRoot );
