@@ -245,6 +245,7 @@ bool GameEditController::deleteGame( bool aDeleteFiles )
    }
 
    FGames->removed();
+   setError( {} );
    if ( !removed.value().isEmpty() )
       setError( QStringLiteral( "Removed from the gamelist, but could not delete:\n%1" )
                    .arg( removed.value().join( QLatin1Char( '\n' ) ) ) );

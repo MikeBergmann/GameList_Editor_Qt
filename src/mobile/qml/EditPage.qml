@@ -33,7 +33,7 @@ Page {
 
    function removeGame( aDeleteFiles ) {
       edit.deleteGame( aDeleteFiles )
-      if ( games.current < 0 )
+      if ( edit.error.length === 0 )
          page.StackView.view.pop()
    }
 
