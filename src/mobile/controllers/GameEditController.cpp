@@ -115,6 +115,8 @@ GameEditController::~GameEditController()
    FCancel = true;
    if ( FHashThread )
       FHashThread->wait();
+   if ( FCopyThread )
+      FCopyThread->wait();
 }
 
 QVariantMap GameEditController::info() const
@@ -229,7 +231,21 @@ bool GameEditController::changeImage( const QString& aPath )
 bool GameEditController::changeVideo( const QString& aPath )
 {
    Gamelist* list = FLibrary->gamelist();
-   return list && game() && finishMedia( list->setVideo( FIndex, aPath ) );
+   if ( FCopyThread || !list || !game() )
+      return false;
+
+   // ponytail: an indeterminate bar; real progress needs a chunked copy in stageAndSwap.
+   const int index = FIndex;
+   const auto result = std::make_shared<Result<>>();
+   FCopyThread = runOnWorker(
+      this, [list, index, aPath, result] { *result = list->setVideo( index, aPath ); },
+      [this, result] {
+         FCopyThread = nullptr;
+         finishMedia( *result );
+         emit busyChanged();
+      } );
+   emit busyChanged();
+   return true;
 }
 
 bool GameEditController::deleteGame( bool aDeleteFiles )

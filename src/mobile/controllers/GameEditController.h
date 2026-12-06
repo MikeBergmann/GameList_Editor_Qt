@@ -27,6 +27,7 @@ class GameEditController : public QObject
    Q_PROPERTY( QUrl videoSource READ videoSource NOTIFY mediaChanged )
    Q_PROPERTY( QVariantMap info READ info NOTIFY infoChanged )
    Q_PROPERTY( bool hashing READ isHashing NOTIFY infoChanged )
+   Q_PROPERTY( bool busy READ isBusy NOTIFY busyChanged )
 
 public:
    GameEditController( LibraryController* aLibrary, GamesController* aGames,
@@ -48,6 +49,7 @@ public:
    // so), playcount, lastPlayed, crc32, md5, sha1. Hashes are empty until computeHashes().
    QVariantMap info() const;
    bool isHashing() const { return FHashThread != nullptr; }
+   bool isBusy() const { return FCopyThread != nullptr; }
 
    // Off the UI thread; infoChanged() follows. Does nothing while hashing or when the ROM is gone.
    Q_INVOKABLE void computeHashes();
@@ -63,6 +65,8 @@ public:
    Q_INVOKABLE bool removeVideo();
    // Copy a file in (a picture is re-encoded to PNG). Same failure rules as the removals.
    Q_INVOKABLE bool changeImage( const QString& aPath );
+   // Copies off the UI thread: true once started (busy until done, then mediaChanged() or
+   // errorChanged()). The caller must not touch the game list meanwhile.
    Q_INVOKABLE bool changeVideo( const QString& aPath );
    // God Mode: removes the game from the gamelist, and its ROM and media (to the trash where there
    // is one) when aDeleteFiles. The neighbour becomes the selected game. False (with error()) on
@@ -84,6 +88,7 @@ signals:
    void errorChanged();
    void mediaChanged();
    void infoChanged();
+   void busyChanged();
 
 private:
    void load( int aIndex );
@@ -98,6 +103,7 @@ private:
    QString FError;
    int FMediaVersion = 0;
    QThread* FHashThread = nullptr;
+   QThread* FCopyThread = nullptr;
    std::atomic<bool> FCancel{ false };
    std::function<bool( const QString& )> FOpener;
 };

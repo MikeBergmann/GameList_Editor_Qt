@@ -567,6 +567,21 @@ TEST( GameEditController, ChangesMediaWithoutLosingTypedValues )
    edit.setField( QStringLiteral( "genre" ), QStringLiteral( "Racing" ) );
    ASSERT_TRUE( edit.changeImage( picture ) ) << edit.error().toStdString();
    ASSERT_TRUE( edit.changeVideo( video ) ) << edit.error().toStdString();
+   EXPECT_TRUE( edit.isBusy() );
+   EXPECT_FALSE( edit.changeVideo( video ) ) << "one copy at a time";
+   const auto waitForCopy = [&edit] {
+      QEventLoop loop;
+      QTimer::singleShot( 10000, &loop, &QEventLoop::quit );
+      QObject::connect( &edit, &GameEditController::busyChanged, &loop, [&] {
+         if ( !edit.isBusy() )
+            loop.quit();
+      } );
+      if ( edit.isBusy() )
+         loop.exec();
+   };
+   waitForCopy();
+   ASSERT_FALSE( edit.isBusy() );
+   EXPECT_TRUE( edit.error().isEmpty() ) << edit.error().toStdString();
    EXPECT_FALSE( edit.imageSource().isEmpty() );
    EXPECT_TRUE( edit.hasVideo() );
    EXPECT_EQ( edit.videoSource().toLocalFile().section( '/', -1 ),
@@ -583,6 +598,11 @@ TEST( GameEditController, ChangesMediaWithoutLosingTypedValues )
 
    EXPECT_FALSE( edit.changeImage( fixture.dir.filePath( QStringLiteral( "missing.png" ) ) ) );
    EXPECT_FALSE( edit.error().isEmpty() );
+
+   ASSERT_TRUE( edit.changeVideo( fixture.dir.filePath( QStringLiteral( "missing.mp4" ) ) ) );
+   waitForCopy();
+   EXPECT_FALSE( edit.isBusy() );
+   EXPECT_FALSE( edit.error().isEmpty() ) << "a failed copy reports through error()";
 }
 
 TEST( GameEditController, ShowsTheDetailsAndHashesTheRomOffTheUiThread )
