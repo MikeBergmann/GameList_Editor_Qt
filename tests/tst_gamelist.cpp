@@ -615,6 +615,24 @@ TEST( Gamelist, RemoveGameDropsTheEntryAndItsFiles )
    EXPECT_FALSE( list.removeGame( 2 ) );
 }
 
+TEST( Gamelist, DetachGameLeavesTheFilesToDiscardFiles )
+{
+   Fixture fixture;
+   Gamelist list;
+   ASSERT_TRUE( list.load( fixture.snes ) );
+
+   const Result<QStringList> doomed = list.detachGame( 0 );
+   ASSERT_TRUE( doomed ) << doomed.error().toStdString();
+   EXPECT_EQ( doomed.value().size(), 3 ) << "ROM, picture and video";
+   EXPECT_EQ( list.count(), 2 );
+   for ( const QString& path : doomed.value() )
+      EXPECT_TRUE( QFileInfo::exists( path ) ) << path.toStdString();
+
+   EXPECT_TRUE( discardFiles( doomed.value() ).isEmpty() );
+   EXPECT_FALSE( QFileInfo::exists( fixture.path( "snes/Sonic.zip" ) ) );
+   EXPECT_EQ( discardFiles( doomed.value() ).size(), 3 ) << "gone files are reported as stuck";
+}
+
 TEST( Gamelist, RemoveGameCanKeepTheFiles )
 {
    Fixture fixture;

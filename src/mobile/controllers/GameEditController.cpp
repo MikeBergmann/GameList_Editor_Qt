@@ -115,8 +115,8 @@ GameEditController::~GameEditController()
    FCancel = true;
    if ( FHashThread )
       FHashThread->wait();
-   if ( FCopyThread )
-      FCopyThread->wait();
+   if ( FFileThread )
+      FFileThread->wait();
 }
 
 QVariantMap GameEditController::info() const
@@ -231,16 +231,17 @@ bool GameEditController::changeImage( const QString& aPath )
 bool GameEditController::changeVideo( const QString& aPath )
 {
    Gamelist* list = FLibrary->gamelist();
-   if ( FCopyThread || !list || !game() )
+   if ( FFileThread || !list || !game() )
       return false;
 
    // ponytail: an indeterminate bar; real progress needs a chunked copy in stageAndSwap.
    const int index = FIndex;
    const auto result = std::make_shared<Result<>>();
-   FCopyThread = runOnWorker(
+   FBusyText = QStringLiteral( "Copying video..." );
+   FFileThread = runOnWorker(
       this, [list, index, aPath, result] { *result = list->setVideo( index, aPath ); },
       [this, result] {
-         FCopyThread = nullptr;
+         FFileThread = nullptr;
          finishMedia( *result );
          emit busyChanged();
       } );
@@ -251,20 +252,37 @@ bool GameEditController::changeVideo( const QString& aPath )
 bool GameEditController::deleteGame( bool aDeleteFiles )
 {
    Gamelist* list = FLibrary->gamelist();
-   if ( !list || !game() )
+   if ( FFileThread || !list || !game() )
       return false;
 
-   const Result<QStringList> removed = list->removeGame( FIndex, aDeleteFiles );
-   if ( !removed ) {
-      setError( removed.error() );
+   // The entry goes on this thread; the worker only gets the paths, never the Gamelist.
+   const Result<QStringList> files =
+      aDeleteFiles ? list->detachGame( FIndex ) : list->removeGame( FIndex, false );
+   if ( !files ) {
+      setError( files.error() );
       return false;
    }
 
    FGames->removed();
    setError( {} );
-   if ( !removed.value().isEmpty() )
-      setError( QStringLiteral( "Removed from the gamelist, but could not delete:\n%1" )
-                   .arg( removed.value().join( QLatin1Char( '\n' ) ) ) );
+   if ( files.value().isEmpty() ) {
+      emit gameDeleted();
+      return true;
+   }
+
+   const auto stuck = std::make_shared<QStringList>();
+   FBusyText = QStringLiteral( "Deleting files..." );
+   FFileThread = runOnWorker(
+      this, [paths = files.value(), stuck] { *stuck = discardFiles( paths ); },
+      [this, stuck] {
+         FFileThread = nullptr;
+         if ( !stuck->isEmpty() )
+            setError( QStringLiteral( "Removed from the gamelist, but could not delete:\n%1" )
+                         .arg( stuck->join( QLatin1Char( '\n' ) ) ) );
+         emit busyChanged();
+         emit gameDeleted();
+      } );
+   emit busyChanged();
    return true;
 }
 

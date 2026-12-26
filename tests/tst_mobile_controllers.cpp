@@ -734,6 +734,34 @@ TEST( GameEditController, DeletesTheGameAndSelectsItsNeighbour )
    EXPECT_FALSE( edit.values().isEmpty() );
 }
 
+TEST( GameEditController, DeletesTheFilesOnAWorkerAndReportsWhenDone )
+{
+   MobileFixture fixture;
+   auto& edit = fixture.edit;
+   const int before = fixture.library.gamelist()->count();
+   fixture.games.select( 0 );
+
+   QEventLoop loop;
+   int deleted = 0;
+   QObject::connect( &edit, &GameEditController::gameDeleted, &loop, [&] {
+      ++deleted;
+      loop.quit();
+   } );
+   QTimer::singleShot( 10000, &loop, &QEventLoop::quit );
+
+   ASSERT_TRUE( edit.deleteGame( true ) ) << edit.error().toStdString();
+   EXPECT_EQ( fixture.library.gamelist()->count(), before - 1 ) << "the entry goes at once";
+   EXPECT_TRUE( edit.isBusy() );
+   EXPECT_FALSE( edit.deleteGame( true ) ) << "one file job at a time";
+   if ( deleted == 0 )
+      loop.exec();
+
+   EXPECT_EQ( deleted, 1 );
+   EXPECT_FALSE( edit.isBusy() );
+   EXPECT_TRUE( edit.error().isEmpty() ) << edit.error().toStdString();
+   EXPECT_FALSE( QFileInfo::exists( fixture.path( "snes/Sonic.zip" ) ) );
+}
+
 TEST( SettingsController, WritesEveryChangeToQSettingsAndNormalisesThem )
 {
    SettingsController settings;

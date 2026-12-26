@@ -28,6 +28,7 @@ class GameEditController : public QObject
    Q_PROPERTY( QVariantMap info READ info NOTIFY infoChanged )
    Q_PROPERTY( bool hashing READ isHashing NOTIFY infoChanged )
    Q_PROPERTY( bool busy READ isBusy NOTIFY busyChanged )
+   Q_PROPERTY( QString busyText READ busyText NOTIFY busyChanged )
 
 public:
    GameEditController( LibraryController* aLibrary, GamesController* aGames,
@@ -49,7 +50,8 @@ public:
    // so), playcount, lastPlayed, crc32, md5, sha1. Hashes are empty until computeHashes().
    QVariantMap info() const;
    bool isHashing() const { return FHashThread != nullptr; }
-   bool isBusy() const { return FCopyThread != nullptr; }
+   bool isBusy() const { return FFileThread != nullptr; }
+   const QString& busyText() const { return FBusyText; }
 
    // Off the UI thread; infoChanged() follows. Does nothing while hashing or when the ROM is gone.
    Q_INVOKABLE void computeHashes();
@@ -70,7 +72,8 @@ public:
    Q_INVOKABLE bool changeVideo( const QString& aPath );
    // God Mode: removes the game from the gamelist, and its ROM and media (to the trash where there
    // is one) when aDeleteFiles. The neighbour becomes the selected game. False (with error()) on
-   // failure.
+   // failure. The files go on a worker: true once the game is out of the list (busy until the
+   // files are gone), then gameDeleted(). Files that stay are reported through error().
    Q_INVOKABLE bool deleteGame( bool aDeleteFiles );
    // Codec name ("AV1", "H.264", ...) of the video, empty when unknown.
    Q_INVOKABLE QString videoCodec() const;
@@ -89,6 +92,7 @@ signals:
    void mediaChanged();
    void infoChanged();
    void busyChanged();
+   void gameDeleted();
 
 private:
    void load( int aIndex );
@@ -103,7 +107,8 @@ private:
    QString FError;
    int FMediaVersion = 0;
    QThread* FHashThread = nullptr;
-   QThread* FCopyThread = nullptr;
+   QThread* FFileThread = nullptr;
+   QString FBusyText;
    std::atomic<bool> FCancel{ false };
    std::function<bool( const QString& )> FOpener;
 };

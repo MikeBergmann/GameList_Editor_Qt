@@ -44,6 +44,10 @@ bool sameLocation( const QString& aA, const QString& aB );
 // none (a network share). False when the file is still there.
 bool discardFile( const QString& aPath );
 
+// discardFile for each; returns the ones that are still there. Touches no Gamelist, so a
+// worker can run it.
+QStringList discardFiles( const QStringList& aPaths );
+
 // Tests turn the trash off so they never fill the real one. On by default.
 void setTrashEnabled( bool aEnabled );
 

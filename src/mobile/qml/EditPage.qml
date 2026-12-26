@@ -33,8 +33,14 @@ Page {
 
    function removeGame( aDeleteFiles ) {
       edit.deleteGame( aDeleteFiles )
-      if ( edit.error.length === 0 )
-         page.StackView.view.pop()
+   }
+
+   Connections {
+      target: edit
+      function onGameDeleted() {
+         if ( edit.error.length === 0 )
+            page.StackView.view.pop()
+      }
    }
 
    function requestClose() {
@@ -234,7 +240,7 @@ Page {
       Label {
          Layout.fillWidth: true
          padding: 8
-         text: "Copying video..."
+         text: edit.busyText
       }
    }
 
