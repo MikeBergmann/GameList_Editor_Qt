@@ -119,6 +119,10 @@ public:
    // the game is gone regardless. An Error leaves everything as it was.
    Result<QStringList> removeGame( int aIndex, bool aDeleteFiles = true );
 
+   // removeGame without the deleting: the value lists the files it would delete now, for
+   // discardFiles() to take off the thread. An Error leaves everything as it was.
+   Result<QStringList> detachGame( int aIndex );
+
    // Removes the entries only, no files. Later indices shift down.
    Result<> removeGames( const QVector<int>& aIndexes );
 

@@ -33,8 +33,14 @@ Page {
 
    function removeGame( aDeleteFiles ) {
       edit.deleteGame( aDeleteFiles )
-      if ( edit.error.length === 0 )
-         page.StackView.view.pop()
+   }
+
+   Connections {
+      target: edit
+      function onGameDeleted() {
+         if ( edit.error.length === 0 )
+            page.StackView.view.pop()
+      }
    }
 
    function requestClose() {
@@ -47,7 +53,9 @@ Page {
 
    // Dirty edits ask first; otherwise the window's handler pops the page.
    function guardClose( aEvent ) {
-      if ( edit.dirty ) {
+      if ( edit.busy ) {
+         aEvent.accepted = true
+      } else if ( edit.dirty ) {
          leaveDialog.pendingStep = 0
          leaveDialog.open()
       } else {
@@ -59,7 +67,9 @@ Page {
 
    // Previous / next game of the filtered list. Unsaved edits ask first, as when leaving.
    function goTo( aDelta ) {
-      if ( edit.dirty ) {
+      if ( edit.busy ) {
+         return
+      } else if ( edit.dirty ) {
          leaveDialog.pendingStep = aDelta
          leaveDialog.open()
       } else {
@@ -178,6 +188,7 @@ Page {
          BarButton {
             id: backBtn
             text: "Back"
+            enabled: !edit.busy
             onClicked: page.requestClose()
             KeyNavigation.right: playBtn
             KeyNavigation.down: list
@@ -191,7 +202,7 @@ Page {
          BarButton {
             id: playBtn
             text: "Play"
-            enabled: edit.hasVideo
+            enabled: edit.hasVideo && !edit.busy
             onClicked: videoDialog.open()
             KeyNavigation.left: backBtn
             KeyNavigation.right: scrapeBtn
@@ -201,7 +212,7 @@ Page {
          BarButton {
             id: scrapeBtn
             text: "Scrape"
-            enabled: !edit.dirty && scrape.canScrape
+            enabled: !edit.dirty && scrape.canScrape && !edit.busy
             onClicked: page.StackView.view.push( scrapePage )
             KeyNavigation.left: playBtn
             KeyNavigation.right: saveBtn
@@ -210,11 +221,26 @@ Page {
          BarButton {
             id: saveBtn
             text: "Save"
-            enabled: edit.dirty
+            enabled: edit.dirty && !edit.busy
             onClicked: edit.save()
             KeyNavigation.left: scrapeBtn
             KeyNavigation.down: list
          }
+      }
+   }
+
+   footer: ColumnLayout {
+      spacing: 0
+      visible: edit.busy
+
+      ProgressBar {
+         Layout.fillWidth: true
+         indeterminate: true
+      }
+      Label {
+         Layout.fillWidth: true
+         padding: 8
+         text: edit.busyText
       }
    }
 
@@ -354,6 +380,7 @@ Page {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
+            enabled: !edit.busy
             model: page.allRows
             KeyNavigation.up: backBtn
             header: page.wide ? null : pictureHeader

@@ -60,10 +60,10 @@ QString mediaStem( const Game& aGame )
    return info.path() == QLatin1String( "." ) ? base : info.path() + QLatin1Char( '/' ) + base;
 }
 
-// Every type folder, so a deleted game leaves no screenshot or manual behind. Returns what stayed.
-QStringList discardEsdeMedia( const QString& aMediaDir, const Game& aGame, bool aFoldsCase )
+// Every type folder, so a deleted game leaves no screenshot or manual behind.
+QStringList esdeMediaFiles( const QString& aMediaDir, const Game& aGame, bool aFoldsCase )
 {
-   QStringList stuck;
+   QStringList found;
    const QFileInfo stem( mediaStem( aGame ) );
    const Qt::CaseSensitivity sensitivity = aFoldsCase ? Qt::CaseInsensitive : Qt::CaseSensitive;
 
@@ -71,12 +71,11 @@ QStringList discardEsdeMedia( const QString& aMediaDir, const Game& aGame, bool 
       const QDir folder( resolvePath( QDir::cleanPath( aMediaDir + QLatin1Char( '/' ) + type +
                                                        QLatin1Char( '/' ) + stem.path() ) ) );
       for ( const QFileInfo& file : folder.entryInfoList( QDir::Files ) ) {
-         if ( file.completeBaseName().compare( stem.fileName(), sensitivity ) == 0 &&
-              !discardFile( file.filePath() ) )
-            stuck << file.filePath();
+         if ( file.completeBaseName().compare( stem.fileName(), sensitivity ) == 0 )
+            found << file.filePath();
       }
    }
-   return stuck;
+   return found;
 }
 
 QString folderOf( const QString& aLink )
@@ -1062,6 +1061,22 @@ Result<> Gamelist::removeVideo( int aIndex )
 
 Result<QStringList> Gamelist::removeGame( int aIndex, bool aDeleteFiles )
 {
+   if ( !aDeleteFiles ) {
+      if ( const Result<> removed = checkIndex( aIndex ); !removed )
+         return removed;
+      if ( const Result<> removed = removeGames( { aIndex } ); !removed )
+         return removed;
+      return QStringList();
+   }
+
+   const Result<QStringList> files = detachGame( aIndex );
+   if ( !files )
+      return files;
+   return discardFiles( files.value() );
+}
+
+Result<QStringList> Gamelist::detachGame( int aIndex )
+{
    if ( const Result<> valid = checkIndex( aIndex ); !valid )
       return valid;
 
@@ -1069,19 +1084,11 @@ Result<QStringList> Gamelist::removeGame( int aIndex, bool aDeleteFiles )
    if ( const Result<> removed = removeGames( { aIndex } ); !removed )
       return removed;
 
-   QStringList stuck;
-   if ( !aDeleteFiles )
-      return stuck;
-
    QStringList listedRoms;
    for ( const Entry& entry : FEntries )
       listedRoms << entry.game.physicalRomPath;
 
-   for ( const QString& track :
-         exclusiveTracks( game.physicalRomPath, listedRoms, FRomDir, FFoldsCase ) ) {
-      if ( !discardFile( track ) )
-         stuck << track;
-   }
+   QStringList doomed = exclusiveTracks( game.physicalRomPath, listedRoms, FRomDir, FFoldsCase );
 
    if ( conventionalMedia() ) {
       // Games with one media stem (Sonic.zip, Sonic.7z) share it, so it stays while one is left.
@@ -1091,12 +1098,11 @@ Result<QStringList> Gamelist::removeGame( int aIndex, bool aDeleteFiles )
             return fileKey( mediaStem( aEntry.game ), FFoldsCase ) == key;
          } );
       if ( !shared )
-         stuck << discardEsdeMedia( FMediaDir, game, FFoldsCase );
+         doomed << esdeMediaFiles( FMediaDir, game, FFoldsCase );
       if ( !game.physicalRomPath.isEmpty() && QFileInfo::exists( game.physicalRomPath ) &&
-           !sharedFile( -1, game.physicalRomPath, &Game::physicalRomPath ) &&
-           !discardFile( game.physicalRomPath ) )
-         stuck << game.physicalRomPath;
-      return stuck;
+           !sharedFile( -1, game.physicalRomPath, &Game::physicalRomPath ) )
+         doomed << game.physicalRomPath;
+      return doomed;
    }
 
    const auto drop = [&]( const QString& aPath, QString Game::*aMember ) {
@@ -1104,15 +1110,14 @@ Result<QStringList> Gamelist::removeGame( int aIndex, bool aDeleteFiles )
       // (a duplicate, a shared picture) still points at.
       if ( aPath.isEmpty() || !QFileInfo::exists( aPath ) || sharedFile( -1, aPath, aMember ) )
          return;
-      if ( !discardFile( aPath ) )
-         stuck << aPath;
+      doomed << aPath;
    };
 
    drop( game.physicalRomPath, &Game::physicalRomPath );
    drop( game.physicalImagePath, &Game::physicalImagePath );
    drop( game.physicalVideoPath, &Game::physicalVideoPath );
 
-   return stuck;
+   return doomed;
 }
 
 Result<> Gamelist::removeGames( const QVector<int>& aIndexes )

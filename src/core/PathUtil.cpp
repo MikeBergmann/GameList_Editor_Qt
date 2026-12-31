@@ -80,6 +80,16 @@ bool discardFile( const QString& aPath )
    return QFile::remove( aPath );
 }
 
+QStringList discardFiles( const QStringList& aPaths )
+{
+   QStringList stuck;
+   for ( const QString& path : aPaths ) {
+      if ( !discardFile( path ) )
+         stuck << path;
+   }
+   return stuck;
+}
+
 void setTrashEnabled( bool aEnabled )
 {
    GTrashEnabled = aEnabled;
