@@ -9,6 +9,8 @@
 
 #include <utility>
 
+enum class SystemLayout { Legacy, Esde };
+
 // One system folder that holds a gamelist.xml: under the ROM root, or (ES-DE) under
 // the app-data folder's gamelists/, with the ROMs in romDir.
 struct SystemEntry
@@ -18,7 +20,8 @@ struct SystemEntry
                 QString aMediaDir = {} )
       : folderName( std::move( aFolderName ) ), kind( aKind ),
         gamelistPath( std::move( aGamelistPath ) ), romDir( std::move( aRomDir ) ),
-        mediaDir( std::move( aMediaDir ) )
+        mediaDir( std::move( aMediaDir ) ),
+        layout( mediaDir.isEmpty() ? SystemLayout::Legacy : SystemLayout::Esde )
    {}
 
    QString folderName;
@@ -27,6 +30,7 @@ struct SystemEntry
    QString romDir;    // base of <path> and media links; empty: the gamelist's folder
    QString
       mediaDir;  // ES-DE: media found by the ROM's name, <image>/<video> ignored; empty: by link
+   SystemLayout layout = SystemLayout::Legacy;
 };
 
 // aRootPath is a ROM root (a gamelist.xml per system folder) or an ES-DE app-data folder

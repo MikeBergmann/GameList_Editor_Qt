@@ -181,7 +181,7 @@ Result<> Gamelist::load( const SystemEntry& aSystem, bool aAllowEmpty )
 
    FRomDir = romDirOf( aSystem );
    FFoldsCase = volumeFoldsCase( aSystem.gamelistPath );
-   if ( !aSystem.mediaDir.isEmpty() )
+   if ( aSystem.layout == SystemLayout::Esde )
       FMediaDir = QDir( aSystem.mediaDir ).absolutePath();
    indexMedia();
    bool imageFolderFound = false;

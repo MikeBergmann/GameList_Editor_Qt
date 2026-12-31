@@ -127,7 +127,7 @@ SyncGame planGame( SystemPlan& aPlan, const MasterSource& aSource, const Gamelis
    }
 
    const Game* existing = aTargetIndex < 0 ? nullptr : &aTarget.at( aTargetIndex );
-   const bool targetEsde = !aPlan.pair.target.mediaDir.isEmpty();
+   const bool targetEsde = aPlan.pair.target.layout == SystemLayout::Esde;
    for ( const bool isImage : { true, false } ) {
       const MediaVerdict verdict = judgeMedia( aSource, source, existing, isImage, targetEsde );
       if ( !verdict.problem.isEmpty() )
