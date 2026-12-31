@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game.h"
+#include "GamelistFormat.h"
 #include "NameEdit.h"
 #include "PathUtil.h"
 #include "Resources.h"
@@ -170,6 +171,8 @@ public:
    }
 
 private:
+   const GamelistFormat& format() const { return gamelistFormat( FSystem.layout ); }
+
    Result<> checkIndex( int aIndex ) const;
 
    // Whether an entry other than aSkip (-1: none) has the same file in aMember.

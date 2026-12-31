@@ -21,7 +21,6 @@ namespace {
 // ES-DE writes <alternativeEmulator> beside <gameList>, and XML allows one root: the file
 // is parsed under this wrapper, which load() then takes out again.
 constexpr QLatin1StringView Cst_Wrapper{ "gle-root" };
-constexpr QLatin1StringView Cst_GameList{ "gameList" };
 
 // The layout EmulationStation writes, for systems with no media yet.
 constexpr QLatin1StringView Cst_DefaultImageFolder{ "./media/images/" };
@@ -165,9 +164,11 @@ Result<> Gamelist::load( const SystemEntry& aSystem, bool aAllowEmpty )
                        .arg( column ) };
    }
 
-   FGameList = FDocument.documentElement().firstChildElement( Cst_GameList );
+   FGameList = FDocument.documentElement().firstChildElement( format().root );
    if ( FGameList.isNull() )
-      return Error{ QStringLiteral( "%1 has no <gameList>." ).arg( aSystem.gamelistPath ) };
+      return Error{
+         QStringLiteral( "%1 has no <%2>." ).arg( aSystem.gamelistPath, format().root )
+      };
 
    // Back to the file's own shape: the wrapper's children become the document's.
    QDomElement wrapper = FDocument.documentElement();
@@ -187,8 +188,8 @@ Result<> Gamelist::load( const SystemEntry& aSystem, bool aAllowEmpty )
    bool imageFolderFound = false;
    bool videoFolderFound = false;
 
-   for ( QDomElement node = FGameList.firstChildElement( Cst_Game ); !node.isNull();
-         node = node.nextSiblingElement( Cst_Game ) ) {
+   for ( QDomElement node = FGameList.firstChildElement( format().game ); !node.isNull();
+         node = node.nextSiblingElement( format().game ) ) {
 
       if ( !node.hasChildNodes() )
          continue;
@@ -220,23 +221,15 @@ Result<> Gamelist::load( const SystemEntry& aSystem, bool aAllowEmpty )
 Game Gamelist::gameFromNode( const QDomElement& aNode ) const
 {
    Game game;
-   game.romPath = childText( aNode, Cst_Path );
-   game.name = childText( aNode, Cst_Name );
-   game.description = childText( aNode, Cst_Description );
-   game.imagePath = childText( aNode, Cst_ImageLink );
-   game.videoPath = childText( aNode, Cst_VideoLink );
-   game.rating = childText( aNode, Cst_Rating );
-   game.releaseDate = gamelistDateToDisplay( childText( aNode, Cst_ReleaseDate ) );
-   game.developer = childText( aNode, Cst_Developer );
-   game.publisher = childText( aNode, Cst_Publisher );
-   game.genre = childText( aNode, Cst_Genre );
-   game.players = childText( aNode, Cst_Players );
-   game.region = childText( aNode, Cst_Region );
-   game.playcount = childText( aNode, Cst_Playcount );
-   game.lastplayed = childText( aNode, Cst_LastPlayed );
-   game.kidGame = gamelistFlag( childText( aNode, Cst_KidGame ) );
-   game.hidden = gamelistFlag( childText( aNode, Cst_Hidden ) );
-   game.favorite = gamelistFlag( childText( aNode, Cst_Favorite ) );
+   game.romPath = childText( aNode, format().path );
+   game.imagePath = childText( aNode, format().image );
+   game.videoPath = childText( aNode, format().video );
+   for ( const GamelistFormat::TextTag& text : format().texts ) {
+      const QString value = childText( aNode, text.tag );
+      game.*text.stored = text.toDisplay ? text.toDisplay( value ) : value;
+   }
+   for ( const GamelistFormat::FlagTag& flag : format().flags )
+      game.*flag.stored = gamelistFlag( childText( aNode, flag.tag ) );
 
    game.physicalRomPath = physicalPath( FRomDir, game.romPath );
    game.isOrphan = fileMissing( game.physicalRomPath );
@@ -347,10 +340,10 @@ Result<int> Gamelist::addGames( const QStringList& aRomPaths )
          continue;
       seen.insert( key );
 
-      QDomElement node = FDocument.createElement( Cst_Game );
+      QDomElement node = FDocument.createElement( format().game );
       FGameList.appendChild( node );
-      setChildText( node, Cst_Path, QStringLiteral( "./" ) + relative );
-      setChildText( node, Cst_Name, info.completeBaseName() );
+      setChildText( node, format().path, QStringLiteral( "./" ) + relative );
+      setChildText( node, format().name, info.completeBaseName() );
 
       added << node;
       FEntries.append( { gameFromNode( node ), node } );
@@ -419,8 +412,7 @@ Result<> Gamelist::save()
          QStringLiteral( "Cannot write %1: %2" ).arg( FSystem.gamelistPath, file.errorString() )
       };
 
-   // The whole document is re-indented; three spaces is what EmulationStation writes.
-   const QByteArray content = FDocument.toByteArray( 3 );
+   const QByteArray content = FDocument.toByteArray( format().indent );
    if ( file.write( content ) != content.size() ) {
       file.cancelWriting();
       return Error{
@@ -462,7 +454,7 @@ void Gamelist::setChildText( QDomElement aNode, QLatin1StringView aName, const Q
 
 void Gamelist::setLinkText( QDomElement aNode, bool aIsImage, const QString& aLink )
 {
-   const QLatin1StringView name = aIsImage ? Cst_ImageLink : Cst_VideoLink;
+   const QLatin1StringView name = aIsImage ? format().image : format().video;
    if ( aLink.isEmpty() )
       aNode.removeChild( aNode.firstChildElement( name ) );
    else
@@ -490,7 +482,7 @@ Result<> Gamelist::editNames( const QVector<int>& aTargets, const NameEdit& aEdi
    return applyAndSave( changed, [&] {
       for ( int index : std::as_const( changed ) ) {
          const QString name = applyNameEdit( FEntries.at( index ).game.name, aEdit );
-         setChildText( FEntries[index].node, Cst_Name, name );
+         setChildText( FEntries[index].node, format().name, name );
          FEntries[index].game.name = name;
       }
       countDuplicates();
@@ -560,42 +552,23 @@ void Gamelist::applyFieldsTo( int aIndex, const GameFields& aValues, GameFieldSe
    Game& game = FEntries[aIndex].game;
    QDomElement node = FEntries[aIndex].node;
 
-   const auto write = [&]( GameField aField, QLatin1StringView aName, const QString& aValue,
-                           QString& aStored ) {
-      if ( !( aWhich & aField ) )
-         return;
-      setChildText( node, aName, aValue );
-      aStored = aValue;
-   };
-
-   write( gfName, Cst_Name, aValues.name, game.name );
-   write( gfGenre, Cst_Genre, aValues.genre, game.genre );
-   write( gfRating, Cst_Rating, aValues.rating, game.rating );
-   write( gfPlayers, Cst_Players, aValues.players, game.players );
-   write( gfDeveloper, Cst_Developer, aValues.developer, game.developer );
-   write( gfPublisher, Cst_Publisher, aValues.publisher, game.publisher );
-   write( gfDescription, Cst_Description, aValues.description, game.description );
-   write( gfRegion, Cst_Region, aValues.region, game.region );
-
-   if ( aWhich & gfReleaseDate ) {
-      // A date in none of the three accepted forms is stored blank and comes
-      // back blank.
-      const QString stored = displayDateToGamelist( aValues.releaseDate );
-      setChildText( node, Cst_ReleaseDate, stored );
-      game.releaseDate = stored.isEmpty() ? QString() : aValues.releaseDate;
+   for ( const GamelistFormat::TextTag& text : format().texts ) {
+      if ( !( aWhich & text.field ) )
+         continue;
+      // A value the format cannot hold, such as a malformed date, is blank in both.
+      const QString& value = aValues.*text.value;
+      const QString stored = text.toFile ? text.toFile( value ) : value;
+      setChildText( node, text.tag, stored );
+      game.*text.stored = stored.isEmpty() ? QString() : value;
    }
 
-   const auto writeFlag = [&]( GameField aField, QLatin1StringView aName, int aValue,
-                               int& aStored ) {
-      if ( !( aWhich & aField ) )
-         return;
-      setChildText( node, aName, aValue == 0 ? Cst_False : Cst_True );
-      aStored = aValue;
-   };
-
-   writeFlag( gfKidGame, Cst_KidGame, aValues.kidGame, game.kidGame );
-   writeFlag( gfHidden, Cst_Hidden, aValues.hidden, game.hidden );
-   writeFlag( gfFavorite, Cst_Favorite, aValues.favorite, game.favorite );
+   for ( const GamelistFormat::FlagTag& flag : format().flags ) {
+      if ( !( aWhich & flag.field ) )
+         continue;
+      const int value = aValues.*flag.value;
+      setChildText( node, flag.tag, value == 0 ? Cst_False : Cst_True );
+      game.*flag.stored = value;
+   }
 }
 
 // Sonic.zip and Sonic.7z share a stem: keep the ROM's extension, then count up.

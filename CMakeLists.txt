@@ -78,6 +78,7 @@ add_library( gle_core STATIC
    src/core/Game.cpp
    src/core/Gamelist.cpp
    src/core/GamelistFilter.cpp
+   src/core/GamelistFormat.cpp
    src/core/GamelistModel.cpp
    src/core/ImageOps.cpp
    src/core/MasterSource.cpp
