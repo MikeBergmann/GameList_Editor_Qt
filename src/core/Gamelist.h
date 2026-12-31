@@ -2,6 +2,7 @@
 
 #include "Game.h"
 #include "GamelistFormat.h"
+#include "MediaLayout.h"
 #include "NameEdit.h"
 #include "PathUtil.h"
 #include "Resources.h"
@@ -16,6 +17,7 @@
 #include <QVector>
 
 #include <functional>
+#include <memory>
 
 // One system's gamelist.xml held open as a DOM. Each Game is stored with its
 // <game> element so the two cannot drift apart.
@@ -62,10 +64,6 @@ struct MediaCopyReport
 };
 
 using MediaProgress = std::function<bool( const MediaCopy& )>;
-
-// The lowercase extension ES-DE looks for in its picture or video folders; empty when it
-// does not read aSuffix.
-QString esdeMediaSuffix( bool aIsImage, const QString& aSuffix );
 
 // Not thread-safe: use a Gamelist only from its owner's thread. Workers get copies of paths.
 class Gamelist
@@ -154,12 +152,12 @@ public:
 
    // Where new media goes, and whether it is named Sonic-image.png (dash style); both come
    // from the first game that has any. Limitation: mixed styles follow that game; upgrade: vote.
-   const QString& imageFolder() const { return FImageFolder; }
-   const QString& videoFolder() const { return FVideoFolder; }
+   QString imageFolder() const { return FMedia->folder( true ); }
+   QString videoFolder() const { return FMedia->folder( false ); }
 
    // ES-DE layout: media sits at <media>/<type>/<ROM path without extension>.<ext>, found by
    // that name. <image>/<video> are neither read nor written, and linking is not offered.
-   bool conventionalMedia() const { return !FMediaDir.isEmpty(); }
+   bool conventionalMedia() const { return !FMedia->linked(); }
 
    // Whether the volume treats Sonic.zip and sonic.zip as one file.
    bool foldsCase() const { return FFoldsCase; }
@@ -221,13 +219,6 @@ private:
    Result<MediaWrite> applyMediaFile( int aIndex, bool aIsImage, const QString& aSourcePath,
                                       const QString& aSuffix );
 
-   // ES-DE: where aGame's image or video goes by the ROM's name. An empty aSuffix is png/mp4.
-   QString conventionalPath( const Game& aGame, bool aIsImage, const QString& aSuffix = {} ) const;
-
-   // ES-DE: fills the media paths of aGame from the indexes, else conventionalPath.
-   void findConventionalMedia( Game& aGame ) const;
-   void indexMedia();
-
    // Never a file another game has. ES-DE: the absolute path by the ROM's name.
    // An empty aSuffix is png/mp4.
    QString freeMediaLink( int aIndex, bool aIsImage, const QString& aSuffix = {} ) const;
@@ -246,9 +237,7 @@ private:
 
    SystemEntry FSystem;
    QString FRomDir;
-   QString FMediaDir;
-   QHash<QString, QString> FImageIndex;  // ES-DE: key of the ROM's media stem -> file found
-   QHash<QString, QString> FVideoIndex;
+   std::unique_ptr<MediaLayout> FMedia = makeMediaLayout( SystemEntry(), QString(), false );
    QDomDocument FDocument;
    QDomElement FGameList;
 
@@ -259,10 +248,6 @@ private:
    };
    QVector<Entry> FEntries;
 
-   QString FImageFolder;
-   QString FVideoFolder;
-   QString FImageDash;
-   QString FVideoDash;
    bool FFoldsCase = false;
    bool FBackedUp = false;
 

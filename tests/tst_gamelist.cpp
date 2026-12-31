@@ -1596,6 +1596,21 @@ QImage tinyPicture()
    return picture;
 }
 
+TEST( Gamelist, NewMediaStaysBesideTheGamelistWhenTheFirstPictureIsThere )
+{
+   Fixture fixture;
+   writeFile( fixture.snes.gamelistPath,
+              "<gameList><game><path>./a.zip</path><image>a.png</image></game>"
+              "<game><path>./b.zip</path></game></gameList>" );
+   Gamelist list;
+   ASSERT_TRUE( list.load( fixture.snes ) );
+
+   ASSERT_TRUE( list.setImage( 1, tinyPicture() ) );
+
+   EXPECT_EQ( list.at( 1 ).imagePath, QStringLiteral( "b.png" ) )
+      << "an empty folder is a known style, not an unknown one";
+}
+
 TEST( GamelistEsde, MediaIsFoundByTheRomNameAndTheLinkTagsAreIgnored )
 {
    EsdeLayout esde;

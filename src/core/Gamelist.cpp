@@ -8,8 +8,6 @@
 
 #include <QDateTime>
 #include <QDir>
-#include <QDirIterator>
-
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
@@ -22,79 +20,9 @@ namespace {
 // is parsed under this wrapper, which load() then takes out again.
 constexpr QLatin1StringView Cst_Wrapper{ "gle-root" };
 
-// The layout EmulationStation writes, for systems with no media yet.
-constexpr QLatin1StringView Cst_DefaultImageFolder{ "./media/images/" };
-constexpr QLatin1StringView Cst_DefaultVideoFolder{ "./media/videos/" };
-
 // A session backup is "<gamelist>.<stamp>.bak"; the search glob is made from the same stamp.
 const QString Cst_BackupStamp = QStringLiteral( ".yyyyMMdd-HHmmss" );
 const QString Cst_BackupSuffix = QStringLiteral( ".bak" );
-
-// ES-DE keeps one folder per media type; covers and videos are the types this editor writes.
-constexpr QLatin1StringView Cst_EsdeImageType{ "covers" };
-constexpr QLatin1StringView Cst_EsdeVideoType{ "videos" };
-const QStringList Cst_EsdeMediaTypes = {
-   QStringLiteral( "3dboxes" ),       QStringLiteral( "backcovers" ),
-   QStringLiteral( "covers" ),        QStringLiteral( "custom" ),
-   QStringLiteral( "fanart" ),        QStringLiteral( "manuals" ),
-   QStringLiteral( "marquees" ),      QStringLiteral( "miximages" ),
-   QStringLiteral( "physicalmedia" ), QStringLiteral( "screenshots" ),
-   QStringLiteral( "titlescreens" ),  QStringLiteral( "videos" )
-};
-
-// Best first. ES-DE tries lowercase names only, so .jpeg and .PNG count as missing there.
-const QStringList Cst_EsdeImageExtensions = { QStringLiteral( "jpg" ), QStringLiteral( "png" ),
-                                              QStringLiteral( "webp" ) };
-const QStringList Cst_EsdeVideoExtensions = { QStringLiteral( "mp4" ), QStringLiteral( "mkv" ),
-                                              QStringLiteral( "avi" ), QStringLiteral( "wmv" ),
-                                              QStringLiteral( "mov" ), QStringLiteral( "webm" ),
-                                              QStringLiteral( "m4v" ) };
-
-// The ROM's path without its extension, and a folder ROM (ScummVM) keeps its whole name.
-QString mediaStem( const Game& aGame )
-{
-   const QFileInfo info( QDir::cleanPath( aGame.romPath ) );
-   const QString base =
-      QFileInfo( aGame.physicalRomPath ).isDir() ? info.fileName() : info.completeBaseName();
-   return info.path() == QLatin1String( "." ) ? base : info.path() + QLatin1Char( '/' ) + base;
-}
-
-// Every type folder, so a deleted game leaves no screenshot or manual behind.
-QStringList esdeMediaFiles( const QString& aMediaDir, const Game& aGame, bool aFoldsCase )
-{
-   QStringList found;
-   const QFileInfo stem( mediaStem( aGame ) );
-   const Qt::CaseSensitivity sensitivity = aFoldsCase ? Qt::CaseInsensitive : Qt::CaseSensitive;
-
-   for ( const QString& type : Cst_EsdeMediaTypes ) {
-      const QDir folder( resolvePath( QDir::cleanPath( aMediaDir + QLatin1Char( '/' ) + type +
-                                                       QLatin1Char( '/' ) + stem.path() ) ) );
-      for ( const QFileInfo& file : folder.entryInfoList( QDir::Files ) ) {
-         if ( file.completeBaseName().compare( stem.fileName(), sensitivity ) == 0 )
-            found << file.filePath();
-      }
-   }
-   return found;
-}
-
-QString folderOf( const QString& aLink )
-{
-   return aLink.left( aLink.lastIndexOf( QLatin1Char( '/' ) ) + 1 );
-}
-
-// aDash when aLink is <ROM name><aDash>.<ext>: new media then follows that style.
-QString dashOf( const Game& aGame, const QString& aLink, QLatin1StringView aDash )
-{
-   const QString base = QFileInfo( aLink ).completeBaseName();
-   const QString dash = aDash;
-   if ( !base.endsWith( dash, Qt::CaseInsensitive ) )
-      return {};
-
-   const QString rom = base.chopped( dash.size() );
-   const bool named = rom.compare( aGame.romNameWoExt(), Qt::CaseInsensitive ) == 0 ||
-                      rom.compare( aGame.romName(), Qt::CaseInsensitive ) == 0;
-   return named ? dash : QString();
-}
 
 // A missing node reads as empty.
 QString childText( const QDomElement& aNode, QLatin1StringView aName )
@@ -118,14 +46,6 @@ bool fileMissing( const QString& aPath )
 
 }  // namespace
 
-QString esdeMediaSuffix( bool aIsImage, const QString& aSuffix )
-{
-   const QString lower = aSuffix.toLower();
-   return ( aIsImage ? Cst_EsdeImageExtensions : Cst_EsdeVideoExtensions ).contains( lower )
-             ? lower
-             : QString();
-}
-
 QString Gamelist::domText( int aIndex, QLatin1StringView aName ) const
 {
    return childText( FEntries.value( aIndex ).node, aName );
@@ -136,14 +56,10 @@ Result<> Gamelist::load( const SystemEntry& aSystem, bool aAllowEmpty )
    FSystem = aSystem;
    FBackedUp = false;
    FRomDir.clear();
-   FMediaDir.clear();
+   FMedia = makeMediaLayout( SystemEntry(), QString(), false );
    FDocument = QDomDocument();
    FGameList = QDomElement();
    FEntries.clear();
-   FImageFolder = Cst_DefaultImageFolder;
-   FVideoFolder = Cst_DefaultVideoFolder;
-   FImageDash.clear();
-   FVideoDash.clear();
    FNameCounts.clear();
    FRomCounts.clear();
 
@@ -182,11 +98,8 @@ Result<> Gamelist::load( const SystemEntry& aSystem, bool aAllowEmpty )
 
    FRomDir = romDirOf( aSystem );
    FFoldsCase = volumeFoldsCase( aSystem.gamelistPath );
-   if ( aSystem.layout == SystemLayout::Esde )
-      FMediaDir = QDir( aSystem.mediaDir ).absolutePath();
-   indexMedia();
-   bool imageFolderFound = false;
-   bool videoFolderFound = false;
+   FMedia = makeMediaLayout( aSystem, FRomDir, FFoldsCase );
+   FMedia->scan();
 
    for ( QDomElement node = FGameList.firstChildElement( format().game ); !node.isNull();
          node = node.nextSiblingElement( format().game ) ) {
@@ -195,18 +108,7 @@ Result<> Gamelist::load( const SystemEntry& aSystem, bool aAllowEmpty )
          continue;
 
       const Game game = gameFromNode( node );
-
-      if ( !imageFolderFound && !game.imagePath.isEmpty() ) {
-         FImageFolder = folderOf( game.imagePath );
-         FImageDash = dashOf( game, game.imagePath, Cst_ImageDash );
-         imageFolderFound = true;
-      }
-      if ( !videoFolderFound && !game.videoPath.isEmpty() ) {
-         FVideoFolder = folderOf( game.videoPath );
-         FVideoDash = dashOf( game, game.videoPath, Cst_VideoDash );
-         videoFolderFound = true;
-      }
-
+      FMedia->learnStyle( game );
       FEntries.append( { game, node } );
    }
 
@@ -233,80 +135,14 @@ Game Gamelist::gameFromNode( const QDomElement& aNode ) const
 
    game.physicalRomPath = physicalPath( FRomDir, game.romPath );
    game.isOrphan = fileMissing( game.physicalRomPath );
-   if ( conventionalMedia() ) {
-      game.imagePath.clear();
-      game.videoPath.clear();
-      findConventionalMedia( game );
-   } else {
-      game.physicalImagePath = physicalPath( FRomDir, game.imagePath );
-      game.physicalVideoPath = physicalPath( FRomDir, game.videoPath );
-      game.missingImage = fileMissing( game.physicalImagePath );
-      game.missingVideo = fileMissing( game.physicalVideoPath );
-   }
+   FMedia->resolve( game );
    return game;
-}
-
-QString Gamelist::conventionalPath( const Game& aGame, bool aIsImage, const QString& aSuffix ) const
-{
-   const QString suffix = !aSuffix.isEmpty() ? aSuffix
-                          : aIsImage         ? Cst_ImageSuffixPng
-                                             : Cst_VideoSuffixMp4;
-   return FMediaDir + QLatin1Char( '/' ) + ( aIsImage ? Cst_EsdeImageType : Cst_EsdeVideoType ) +
-          QLatin1Char( '/' ) + mediaStem( aGame ) + suffix;
-}
-
-void Gamelist::findConventionalMedia( Game& aGame ) const
-{
-   const QString key = fileKey( mediaStem( aGame ), FFoldsCase );
-   const QString image = FImageIndex.value( key );
-   const QString video = FVideoIndex.value( key );
-
-   aGame.missingImage = image.isEmpty();
-   aGame.missingVideo = video.isEmpty();
-   aGame.physicalImagePath = aGame.missingImage ? conventionalPath( aGame, true ) : image;
-   aGame.physicalVideoPath = aGame.missingVideo ? conventionalPath( aGame, false ) : video;
-}
-
-// One walk per type folder; a directory lookup per game would list folders for every miss.
-void Gamelist::indexMedia()
-{
-   FImageIndex.clear();
-   FVideoIndex.clear();
-   if ( !conventionalMedia() )
-      return;
-
-   const auto index = [this]( QLatin1StringView aType, const QStringList& aExtensions,
-                              QHash<QString, QString>& aIndex ) {
-      const QDir folder( resolvePath( FMediaDir + QLatin1Char( '/' ) + aType ) );
-      const auto rank = [&]( const QString& aPath ) {
-         const QString extension = QFileInfo( aPath ).suffix();
-         return aExtensions.indexOf( FFoldsCase ? extension.toLower() : extension );
-      };
-
-      QDirIterator it( folder.path(), QDir::Files, QDirIterator::Subdirectories );
-      while ( it.hasNext() ) {
-         const QString path = it.next();
-         if ( rank( path ) < 0 )
-            continue;
-
-         const QFileInfo info( path );
-         const QString stem =
-            folder.relativeFilePath( info.path() + QLatin1Char( '/' ) + info.completeBaseName() );
-         const QString key = fileKey( stem, FFoldsCase );
-         const auto found = aIndex.constFind( key );
-         if ( found == aIndex.constEnd() || rank( path ) < rank( found.value() ) )
-            aIndex.insert( key, path );
-      }
-   };
-
-   index( Cst_EsdeImageType, Cst_EsdeImageExtensions, FImageIndex );
-   index( Cst_EsdeVideoType, Cst_EsdeVideoExtensions, FVideoIndex );
 }
 
 Result<int> Gamelist::addGames( const QStringList& aRomPaths )
 {
    const QDir systemDir( FRomDir );
-   indexMedia();
+   FMedia->scan();
    QSet<QString> seen;
    for ( const Entry& entry : FEntries ) {
       if ( !entry.game.physicalRomPath.isEmpty() )
@@ -571,26 +407,17 @@ void Gamelist::applyFieldsTo( int aIndex, const GameFields& aValues, GameFieldSe
    }
 }
 
-// Sonic.zip and Sonic.7z share a stem: keep the ROM's extension, then count up.
 QString Gamelist::freeMediaLink( int aIndex, bool aIsImage, const QString& aSuffix ) const
 {
    const Game& game = FEntries.at( aIndex ).game;
-   const QString folder = aIsImage ? FImageFolder : FVideoFolder;
-   const QString& dash = aIsImage ? FImageDash : FVideoDash;
    const QString suffix = !aSuffix.isEmpty() ? aSuffix
                           : aIsImage         ? Cst_ImageSuffixPng
                                              : Cst_VideoSuffixMp4;
 
-   // ES-DE has one file per stem, so a taken name is not a reason to pick another.
-   if ( conventionalMedia() )
-      return conventionalPath( game, aIsImage, suffix );
-
    for ( int attempt = 0;; ++attempt ) {
-      const QString stem =
-         attempt == 0   ? game.romNameWoExt()
-         : attempt == 1 ? game.romName()
-                        : game.romNameWoExt() + QLatin1Char( '_' ) + QString::number( attempt );
-      const QString link = folder + stem + dash + suffix;
+      const QString link = FMedia->newLink( game, aIsImage, suffix, attempt );
+      if ( !FMedia->linked() )
+         return link;
       const QString target = writeTarget( FRomDir, link );
 
       // Limitation: a scan of every game per attempt, so a ChangeAll over N games is O(N^2)
@@ -613,17 +440,14 @@ void Gamelist::setMediaLink( int aIndex, bool aIsImage, const QString& aLink,
 {
    Entry& entry = FEntries[aIndex];
    Game& game = entry.game;
-   if ( conventionalMedia() ) {
-      // Limitation: a game sharing this media stem keeps its old paths until the next load.
-      ( aIsImage ? game.physicalImagePath : game.physicalVideoPath ) =
-         aPhysical.isEmpty() ? conventionalPath( game, aIsImage ) : aPhysical;
-      ( aIsImage ? game.missingImage : game.missingVideo ) = aPhysical.isEmpty();
-      return;
+   if ( FMedia->linked() ) {
+      setLinkText( entry.node, aIsImage, aLink );
+      ( aIsImage ? game.imagePath : game.videoPath ) = aLink;
    }
 
-   setLinkText( entry.node, aIsImage, aLink );
-   ( aIsImage ? game.imagePath : game.videoPath ) = aLink;
-   ( aIsImage ? game.physicalImagePath : game.physicalVideoPath ) = aPhysical;
+   // Limitation: an ES-DE game sharing this media stem keeps its old paths until the next load.
+   ( aIsImage ? game.physicalImagePath : game.physicalVideoPath ) =
+      aPhysical.isEmpty() ? FMedia->missingPath( game, aIsImage ) : aPhysical;
    ( aIsImage ? game.missingImage : game.missingVideo ) = aPhysical.isEmpty();
 }
 
@@ -648,7 +472,7 @@ Result<Gamelist::MediaWrite> Gamelist::applyImage( int aIndex, const QImage& aPi
    write.isImage = true;
    write.target = target;
    write.before = game;
-   if ( conventionalMedia() && !game.missingImage &&
+   if ( !FMedia->linked() && !game.missingImage &&
         !sameFile( game.physicalImagePath, target, FFoldsCase ) )
       write.stale = game.physicalImagePath;
    write.backup = backup.value();
@@ -661,7 +485,7 @@ Result<Gamelist::MediaWrite> Gamelist::applyImage( int aIndex, const QImage& aPi
 void Gamelist::restoreLink( int aIndex, bool aIsImage, const Game& aBefore )
 {
    FEntries[aIndex].game = aBefore;
-   if ( !conventionalMedia() )
+   if ( FMedia->linked() )
       setLinkText( FEntries[aIndex].node, aIsImage,
                    aIsImage ? aBefore.imagePath : aBefore.videoPath );
 }
@@ -710,7 +534,7 @@ Error Gamelist::rollbackMedia( const QVector<MediaWrite>& aWrites, const QString
 
 Result<> Gamelist::saveLinks()
 {
-   return conventionalMedia() ? Result<>{} : save();
+   return FMedia->linked() ? save() : Result<>{};
 }
 
 Result<> Gamelist::commitMedia( const QVector<MediaWrite>& aWrites )
@@ -896,7 +720,7 @@ Result<Gamelist::MediaWrite> Gamelist::applyMediaFile( int aIndex, bool aIsImage
    write.before = game;
    const bool missing = aIsImage ? game.missingImage : game.missingVideo;
    const QString& current = aIsImage ? game.physicalImagePath : game.physicalVideoPath;
-   if ( conventionalMedia() && !missing && !sameFile( current, target, FFoldsCase ) )
+   if ( !FMedia->linked() && !missing && !sameFile( current, target, FFoldsCase ) )
       write.stale = current;
 
    if ( source != QFileInfo( target ).canonicalFilePath() ) {
@@ -920,7 +744,6 @@ Result<MediaCopyReport> Gamelist::copyMedia( const QVector<MediaCopy>& aCopies,
    MediaCopyReport report;
    QVector<MediaWrite> writes;
    QSet<QString> written;
-   const bool esde = conventionalMedia();
 
    for ( const MediaCopy& copy : aCopies ) {
       if ( copy.index < 0 || copy.index >= FEntries.size() )
@@ -929,25 +752,20 @@ Result<MediaCopyReport> Gamelist::copyMedia( const QVector<MediaCopy>& aCopies,
       if ( aProgress && !aProgress( copy ) )
          return rollbackMedia( writes, QStringLiteral( "Canceled." ) );
 
-      // Games with one ES-DE media stem share the file; a second write would eat the first's
-// backup.
-      const QString stemKey = fileKey( mediaStem( FEntries.at( copy.index ).game ), FFoldsCase ) +
-                              ( copy.isImage ? QLatin1String( "|i" ) : QLatin1String( "|v" ) );
-      if ( esde && written.contains( stemKey ) )
+      // A second write to a shared file would eat the first one's backup.
+      const QString shared = FMedia->sharedKey( FEntries.at( copy.index ).game );
+      const QString writeKey =
+         shared + ( copy.isImage ? QLatin1String( "|i" ) : QLatin1String( "|v" ) );
+      if ( !shared.isEmpty() && written.contains( writeKey ) )
          continue;
 
-      const QString suffix = QFileInfo( copy.source ).suffix();
-      const QString esdeSuffix = esdeMediaSuffix( copy.isImage, suffix );
+      const QString suffix = FMedia->keptSuffix( copy.isImage, QFileInfo( copy.source ).suffix() );
       const QString name = QFileInfo( copy.source ).fileName();
 
-      // ES-DE tries lowercase extensions from a short list; anything else is converted
-      // (pictures) or reported (videos).
-      const bool keep = esde ? !esdeSuffix.isEmpty() : !suffix.isEmpty();
-
       Result<MediaWrite> write = Error{ QString() };
-      if ( keep ) {
-         write = applyMediaFile( copy.index, copy.isImage, copy.source,
-                                 QLatin1Char( '.' ) + ( esde ? esdeSuffix : suffix ) );
+      if ( !suffix.isEmpty() ) {
+         write =
+            applyMediaFile( copy.index, copy.isImage, copy.source, QLatin1Char( '.' ) + suffix );
       } else if ( copy.isImage ) {
          QImage picture;
          if ( !picture.load( copy.source ) ) {
@@ -956,7 +774,7 @@ Result<MediaCopyReport> Gamelist::copyMedia( const QVector<MediaCopy>& aCopies,
             continue;
          }
          write = applyImage( copy.index, picture );
-      } else if ( esde ) {
+      } else if ( !FMedia->linked() ) {
          report.skipped << QStringLiteral( "%1: ES-DE cannot play this video format." ).arg( name );
          continue;
       } else {
@@ -966,7 +784,7 @@ Result<MediaCopyReport> Gamelist::copyMedia( const QVector<MediaCopy>& aCopies,
       if ( !write )
          return rollbackMedia( writes, write.error() );
       writes.append( write.value() );
-      written.insert( stemKey );
+      written.insert( writeKey );
    }
 
    if ( writes.isEmpty() )
@@ -1063,21 +881,6 @@ Result<QStringList> Gamelist::detachGame( int aIndex )
 
    QStringList doomed = exclusiveTracks( game.physicalRomPath, listedRoms, FRomDir, FFoldsCase );
 
-   if ( conventionalMedia() ) {
-      // Games with one media stem (Sonic.zip, Sonic.7z) share it, so it stays while one is left.
-      const QString key = fileKey( mediaStem( game ), FFoldsCase );
-      const bool shared =
-         std::any_of( FEntries.cbegin(), FEntries.cend(), [&]( const Entry& aEntry ) {
-            return fileKey( mediaStem( aEntry.game ), FFoldsCase ) == key;
-         } );
-      if ( !shared )
-         doomed << esdeMediaFiles( FMediaDir, game, FFoldsCase );
-      if ( !game.physicalRomPath.isEmpty() && QFileInfo::exists( game.physicalRomPath ) &&
-           !sharedFile( -1, game.physicalRomPath, &Game::physicalRomPath ) )
-         doomed << game.physicalRomPath;
-      return doomed;
-   }
-
    const auto drop = [&]( const QString& aPath, QString Game::*aMember ) {
       // Only once the gamelist has stopped listing it, and not what another entry
       // (a duplicate, a shared picture) still points at.
@@ -1087,8 +890,18 @@ Result<QStringList> Gamelist::detachGame( int aIndex )
    };
 
    drop( game.physicalRomPath, &Game::physicalRomPath );
-   drop( game.physicalImagePath, &Game::physicalImagePath );
-   drop( game.physicalVideoPath, &Game::physicalVideoPath );
+   if ( FMedia->linked() ) {
+      drop( game.physicalImagePath, &Game::physicalImagePath );
+      drop( game.physicalVideoPath, &Game::physicalVideoPath );
+      return doomed;
+   }
+
+   // Games with one media stem (Sonic.zip, Sonic.7z) share it, so it stays while one is left.
+   const QString key = FMedia->sharedKey( game );
+   if ( std::none_of( FEntries.cbegin(), FEntries.cend(), [&]( const Entry& aEntry ) {
+           return FMedia->sharedKey( aEntry.game ) == key;
+        } ) )
+      doomed << FMedia->filesOf( game );
 
    return doomed;
 }
