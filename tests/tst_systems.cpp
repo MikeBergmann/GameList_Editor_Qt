@@ -59,6 +59,7 @@ TEST( ScanEsde, SettingsWithSeveralRootsGiveTheRomFolderAndSkipSystemsWithoutGam
    EXPECT_EQ( systems.at( 0 ).gamelistPath,
               esde.appData + QStringLiteral( "/gamelists/snes/gamelist.xml" ) );
    EXPECT_EQ( systems.at( 0 ).romDir, esde.dir.filePath( QStringLiteral( "games/snes" ) ) );
+   EXPECT_EQ( systems.at( 0 ).layout, SystemLayout::Esde );
 }
 
 TEST( ScanEsde, WithoutARomDirectoryKeyTheRomsSitBesideTheAppDataFolder )
@@ -98,7 +99,8 @@ TEST( ScanEsde, ALegacyRootHasNoSeparateRomOrMediaDir )
    Fixture fixture;
 
    for ( const SystemEntry& system : scanSystems( fixture.dir.path() ) )
-      EXPECT_TRUE( system.romDir.isEmpty() && system.mediaDir.isEmpty() );
+      EXPECT_TRUE( system.romDir.isEmpty() && system.mediaDir.isEmpty() &&
+                   system.layout == SystemLayout::Legacy );
 }
 
 QVector<SystemEntry> unknownFolder( const QString& aFolder )

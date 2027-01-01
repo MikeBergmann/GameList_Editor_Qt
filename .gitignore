@@ -7,6 +7,8 @@ compile_commands.json
 *.log
 AGENTS.md
 Android.md
+LaunchBox.md
+LaunchBox/
 build.sh
 build_win.btm
 build_android.btm

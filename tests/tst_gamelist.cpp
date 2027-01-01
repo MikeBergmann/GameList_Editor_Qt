@@ -962,6 +962,51 @@ QByteArray readAll( const QString& aPath )
    return file.open( QIODevice::ReadOnly ) ? file.readAll() : QByteArray( "<unreadable>" );
 }
 
+TEST( Gamelist, SetFieldsWritesEveryFieldInTheEmulationStationForm )
+{
+   Fixture fixture;
+   writeFile( fixture.snes.gamelistPath,
+              "<gameList><game><path>./a.zip</path><playcount>7</playcount></game></gameList>" );
+   Gamelist list;
+   ASSERT_TRUE( list.load( fixture.snes ) );
+
+   GameFields values;
+   values.name = QStringLiteral( "N" );
+   values.genre = QStringLiteral( "G" );
+   values.rating = QStringLiteral( "0.5" );
+   values.players = QStringLiteral( "1-2" );
+   values.developer = QStringLiteral( "D" );
+   values.publisher = QStringLiteral( "P" );
+   values.releaseDate = QStringLiteral( "06/1991" );
+   values.description = QStringLiteral( "T" );
+   values.region = QStringLiteral( "eu" );
+   values.kidGame = 0;
+   values.hidden = 1;
+   values.favorite = 1;
+   ASSERT_TRUE( list.setFields( { 0 }, values, filledFields( values ) ) );
+
+   EXPECT_EQ( readAll( fixture.snes.gamelistPath ), QByteArray( R"(<gameList>
+   <game>
+      <path>./a.zip</path>
+      <playcount>7</playcount>
+      <name>N</name>
+      <genre>G</genre>
+      <rating>0.5</rating>
+      <players>1-2</players>
+      <developer>D</developer>
+      <publisher>P</publisher>
+      <desc>T</desc>
+      <region>eu</region>
+      <releasedate>19910600T000000</releasedate>
+      <kidgame>false</kidgame>
+      <hidden>true</hidden>
+      <favorite>true</favorite>
+   </game>
+</gameList>
+)" ) );
+   EXPECT_EQ( list.at( 0 ).releaseDate, values.releaseDate );
+}
+
 TEST( Gamelist, KeepsEveryTopLevelElementThroughASave )
 {
    Fixture fixture;
@@ -1549,6 +1594,21 @@ QImage tinyPicture()
    QImage picture( 4, 4, QImage::Format_RGB32 );
    picture.fill( Qt::red );
    return picture;
+}
+
+TEST( Gamelist, NewMediaStaysBesideTheGamelistWhenTheFirstPictureIsThere )
+{
+   Fixture fixture;
+   writeFile( fixture.snes.gamelistPath,
+              "<gameList><game><path>./a.zip</path><image>a.png</image></game>"
+              "<game><path>./b.zip</path></game></gameList>" );
+   Gamelist list;
+   ASSERT_TRUE( list.load( fixture.snes ) );
+
+   ASSERT_TRUE( list.setImage( 1, tinyPicture() ) );
+
+   EXPECT_EQ( list.at( 1 ).imagePath, QStringLiteral( "b.png" ) )
+      << "an empty folder is a known style, not an unknown one";
 }
 
 TEST( GamelistEsde, MediaIsFoundByTheRomNameAndTheLinkTagsAreIgnored )
