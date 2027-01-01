@@ -441,13 +441,24 @@ void Gamelist::setLinkText( QDomElement aNode, bool aIsImage, const QString& aLi
    touch( aNode );
 }
 
+GameFieldSet Gamelist::storedFields() const
+{
+   GameFieldSet fields;
+   for ( const GamelistFormat::TextTag& text : format().texts )
+      fields |= text.field;
+   for ( const GamelistFormat::FlagTag& flag : format().flags )
+      fields |= flag.field;
+   return fields;
+}
+
 Result<> Gamelist::setFields( const QVector<int>& aTargets, const GameFields& aValues,
                               GameFieldSet aWhich )
 {
-   if ( !aWhich )
+   const GameFieldSet which = aWhich & storedFields();
+   if ( !which )
       return {};
 
-   return applyAndSave( aTargets, [&] { applyFields( aTargets, aValues, aWhich ); } );
+   return applyAndSave( aTargets, [&] { applyFields( aTargets, aValues, which ); } );
 }
 
 Result<> Gamelist::editNames( const QVector<int>& aTargets, const NameEdit& aEdit )
@@ -497,7 +508,7 @@ Result<> Gamelist::setFields( const QVector<FieldUpdate>& aUpdates )
 {
    QVector<int> targets;
    for ( const FieldUpdate& update : aUpdates )
-      if ( update.which )
+      if ( update.which & storedFields() )
          targets.append( update.index );
 
    return applyAndSave( targets, [&] {

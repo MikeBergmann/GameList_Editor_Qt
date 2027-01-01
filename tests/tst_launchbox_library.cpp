@@ -1,4 +1,5 @@
 #include "Gamelist.h"
+#include "GamelistFilter.h"
 #include "GamelistFixture.h"
 #include "LaunchBoxLibrary.h"
 #include "MediaOps.h"
@@ -379,6 +380,50 @@ TEST_F( LaunchBoxLibrary, RemovingAGameTakesItsVariantRowsAndEveryPicture )
    EXPECT_FALSE( QFileInfo::exists( dir.filePath( QStringLiteral( "roms/gb/Moon (U).gb" ) ) ) );
    EXPECT_TRUE( QFileInfo::exists( dir.filePath( QStringLiteral( "roms/gb/Moon (E).gb" ) ) ) )
       << "a variant's ROM is not the game's own and stays";
+}
+
+TEST_F( LaunchBoxLibrary, KidGameIsNeitherOfferedNorSaved )
+{
+   Gamelist list;
+   ASSERT_TRUE( list.load( systems().at( 0 ) ) );
+   GameFields values;
+   values.kidGame = 1;
+
+   EXPECT_FALSE( list.storedFields() & gfKidGame );
+   EXPECT_FALSE( filterOffered( list, FilterCategory::KidGame ) );
+   EXPECT_TRUE( filterOffered( list, FilterCategory::Favorite ) );
+   ASSERT_TRUE( list.setFields( { 0 }, values, gfKidGame ) );
+   EXPECT_EQ( bytesOf( xml ), Cst_GameBoy ) << "nothing to store, so no save and no new date";
+}
+
+TEST_F( LaunchBoxLibrary, ExistingMediaIsFoundByTheTitle )
+{
+   const QString full = QStringLiteral( "Images/Nintendo Game Boy/Box - Front - Full/2021_ Moon" );
+   const QString video = QStringLiteral( "Videos/Nintendo Game Boy/2021_ Moon-01.mp4" );
+   QByteArray content = Cst_GameBoy;
+   content.replace( full.toUtf8() + ".jpg", "" );
+   writeFile( xml, content );
+   writeFile( root + QLatin1Char( '/' ) + video, "video" );
+   Gamelist list;
+   ASSERT_TRUE( list.load( systems().at( 0 ) ) );
+
+   const QVector<MediaLink> found = unlinkedMedia( list );
+
+   ASSERT_EQ( found.size(), 2 );
+   ASSERT_TRUE( list.linkMedia( found ) );
+   EXPECT_EQ( list.at( 0 ).imagePath, full + QStringLiteral( ".jpg" ) );
+   EXPECT_EQ( list.at( 0 ).videoPath, video ) << "a numbered file counts too";
+   EXPECT_TRUE( mediaActionNotice( list, false ).isEmpty() );
+   EXPECT_FALSE( mediaActionNotice( list, true ).isEmpty() );
+}
+
+TEST_F( LaunchBoxLibrary, AddingRomsSkipsTheVariantsOfAGame )
+{
+   Gamelist list;
+   ASSERT_TRUE( list.load( systems().at( 0 ) ) );
+
+   EXPECT_EQ( unlistedRoms( list ),
+              QStringList( dir.filePath( QStringLiteral( "roms/gb/New.gb" ) ) ) );
 }
 
 TEST_F( LaunchBoxLibrary, SyncAndSharingSayTheyCannotDoItYet )

@@ -65,6 +65,12 @@ QVariantMap GameEditController::values() const
    return result;
 }
 
+bool GameEditController::hasKidGame() const
+{
+   const Gamelist* list = FLibrary->gamelist();
+   return !list || ( list->storedFields() & gfKidGame );
+}
+
 bool GameEditController::isDirty() const
 {
    const Game* current = game();

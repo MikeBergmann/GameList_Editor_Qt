@@ -82,12 +82,12 @@ Page {
             id: categoryBox
             Layout.fillWidth: true
             model: games.categoryNames
-            currentIndex: games.category
+            currentIndex: games.categoryRow
             // The "same as" categories compare against the selected game: take the highlighted row.
             onActivated: ( aIndex ) => {
                if ( list.currentIndex >= 0 && list.currentIndex < list.count )
                   games.select( list.currentIndex )
-               games.category = aIndex
+               games.categoryRow = aIndex
             }
             KeyNavigation.right: page.wide ? list : null
 

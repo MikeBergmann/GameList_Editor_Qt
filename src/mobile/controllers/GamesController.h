@@ -13,7 +13,8 @@ class GamesController : public QObject
 {
    Q_OBJECT
    Q_PROPERTY( QObject* model READ model CONSTANT )
-   Q_PROPERTY( QStringList categoryNames READ categoryNames CONSTANT )
+   Q_PROPERTY( QStringList categoryNames READ categoryNames NOTIFY categoriesChanged )
+   Q_PROPERTY( int categoryRow READ categoryRow WRITE setCategoryRow NOTIFY filterChanged )
    Q_PROPERTY( int category READ category WRITE setCategory NOTIFY filterChanged )
    Q_PROPERTY( QString search READ search WRITE setSearch NOTIFY filterChanged )
    Q_PROPERTY( bool listByRom READ listByRom WRITE setListByRom NOTIFY filterChanged )
@@ -25,7 +26,11 @@ public:
    explicit GamesController( LibraryController* aLibrary, QObject* aParent = nullptr );
 
    QObject* model() { return &FProxy; }
-   const QStringList& categoryNames() const { return FCategoryNames; }
+   // Only the filters the loaded gamelist's layout has the field for.
+   QStringList categoryNames() const;
+   // The category as an index into categoryNames().
+   int categoryRow() const { return static_cast<int>( FCategories.indexOf( FFilter.category ) ); }
+   void setCategoryRow( int aRow );
    int category() const { return static_cast<int>( FFilter.category ); }
    const QString& search() const { return FFilter.search; }
    bool listByRom() const { return FFilter.listByRom; }
@@ -54,17 +59,19 @@ public:
    void removed();
 
 signals:
+   void categoriesChanged();
    void filterChanged();
    void countChanged();
    void currentChanged();
 
 private:
    void apply();
+   void offerCategories();
 
    LibraryController* FLibrary;
    GamelistModel FModel;
    GamelistFilter FProxy;
    FilterSpec FFilter;
-   QStringList FCategoryNames;
+   QVector<FilterCategory> FCategories;
    int FCurrent = -1;
 };

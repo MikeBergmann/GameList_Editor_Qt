@@ -5,10 +5,7 @@
 GamesController::GamesController( LibraryController* aLibrary, QObject* aParent )
    : QObject( aParent ), FLibrary( aLibrary )
 {
-   for ( int category = 0; category < static_cast<int>( FilterCategory::Count ); ++category )
-      FCategoryNames.append(
-         QLatin1String( filterCategoryName( static_cast<FilterCategory>( category ) ) ) );
-
+   offerCategories();
    FProxy.setSourceModel( &FModel );
 
    const auto countMoved = [this] { emit countChanged(); };
@@ -23,6 +20,7 @@ GamesController::GamesController( LibraryController* aLibrary, QObject* aParent 
       FFilter.reference = -1;
       FCurrent = -1;
       FModel.setGamelist( FLibrary->gamelist() );
+      offerCategories();
       apply();
       emit currentChanged();
    } );
@@ -34,6 +32,38 @@ QString GamesController::countText() const
    return FFilter.category == FilterCategory::All
              ? QStringLiteral( "%1 game(s) found." ).arg( shown )
              : QStringLiteral( "%1 / %2 game(s) found." ).arg( shown ).arg( FModel.rowCount() );
+}
+
+void GamesController::offerCategories()
+{
+   const Gamelist* list = FLibrary->gamelist();
+   QVector<FilterCategory> offered;
+   for ( int value = 0; value < static_cast<int>( FilterCategory::Count ); ++value ) {
+      const FilterCategory category = static_cast<FilterCategory>( value );
+      if ( !list || filterOffered( *list, category ) )
+         offered.append( category );
+   }
+   if ( offered == FCategories )
+      return;
+
+   FCategories = offered;
+   if ( !FCategories.contains( FFilter.category ) )
+      FFilter.category = FilterCategory::All;
+   emit categoriesChanged();
+}
+
+QStringList GamesController::categoryNames() const
+{
+   QStringList names;
+   for ( const FilterCategory category : FCategories )
+      names.append( QLatin1String( filterCategoryName( category ) ) );
+   return names;
+}
+
+void GamesController::setCategoryRow( int aRow )
+{
+   if ( aRow >= 0 && aRow < FCategories.size() )
+      setCategory( static_cast<int>( FCategories.at( aRow ) ) );
 }
 
 void GamesController::setCategory( int aCategory )

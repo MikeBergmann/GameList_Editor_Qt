@@ -101,6 +101,7 @@ void GameEditPanel::buildLayout()
       connect( combo, &QComboBox::currentIndexChanged, this, &GameEditPanel::updateDirty );
 
    QFormLayout* fields = new QFormLayout;
+   FFieldRows = fields;
    fields->addRow( QStringLiteral( "Name" ), Edt_Name );
    fields->addRow( QStringLiteral( "Rom" ), Edt_RomPath );
    fields->addRow( QStringLiteral( "Date" ), Edt_ReleaseDate );
@@ -271,6 +272,8 @@ void GameEditPanel::buildLayout()
 void GameEditPanel::setGamelist( Gamelist* aGamelist )
 {
    FGamelist = aGamelist;
+   FFieldRows->setRowVisible( Cbx_KidGame,
+                              !aGamelist || ( aGamelist->storedFields() & gfKidGame ) );
    setSelection( {} );
 }
 

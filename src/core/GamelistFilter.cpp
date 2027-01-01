@@ -156,6 +156,11 @@ bool filterAccepts( const Gamelist& aList, int aIndex, const FilterSpec& aFilter
           displayName( aList, aIndex, aFilter ).contains( aFilter.search, Qt::CaseInsensitive );
 }
 
+bool filterOffered( const Gamelist& aList, FilterCategory aCategory )
+{
+   return aCategory != FilterCategory::KidGame || ( aList.storedFields() & gfKidGame );
+}
+
 const char* filterCategoryName( FilterCategory aCategory )
 {
    return Cst_FilterNames[static_cast<size_t>( aCategory )];

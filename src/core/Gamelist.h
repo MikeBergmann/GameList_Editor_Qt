@@ -162,6 +162,9 @@ public:
    // that name. <image>/<video> are neither read nor written, and linking is not offered.
    bool conventionalMedia() const { return !FMedia->linked(); }
 
+   // The fields this layout has an element for; setFields ignores the others.
+   GameFieldSet storedFields() const;
+
    // Whether the volume treats Sonic.zip and sonic.zip as one file.
    bool foldsCase() const { return FFoldsCase; }
 

@@ -12,6 +12,8 @@ folder (the one with <code>gamelists</code> and <code>settings</code>). It is op
 next start.</li>
 <li><b>Stop EmulationStation (or ES-DE) first.</b> It rewrites <code>gamelist.xml</code> when it
 exits and would overwrite anything saved here.</li>
+<li><b>LaunchBox:</b> pick its LaunchBox folder, and close LaunchBox before you edit: end it with
+<b>Force stop</b> in the system settings, leaving the app is not enough.</li>
 </ul>
 
 <h3>Systems</h3>
@@ -27,7 +29,8 @@ keeps the extension.</li>
 <li><b>Actions</b> (Add missing ROMs, Link existing media, Rename media, Shrink large pictures,
 Delete orphans, Delete duplicates) first list what they would touch. All is ticked; untick what
 to skip, then press the button at the top. Deleting only removes games from the gamelist, never
-files. Shrinking overwrites the pictures. Linking and renaming do nothing for ES-DE folders.</li>
+files. Shrinking overwrites the pictures. Linking and renaming do nothing for ES-DE folders,
+renaming does nothing for LaunchBox.</li>
 </ul>
 
 <h3>Editing a game</h3>
@@ -45,7 +48,7 @@ previous game of the list. Unsaved changes ask first.</li>
 <ul>
 <li><b>Change picture</b> and <b>Change video</b> open a file chooser. Pictures can be png, jpg
 or webp and are saved as PNG; a video must be an mp4 and is copied as it is. Both are named
-after the ROM.</li>
+after the ROM, in a LaunchBox folder after the game's title.</li>
 <li><b>Remove</b> deletes the file, unless another game uses it.</li>
 <li>With an ES-DE folder, media is found by the ROM's name in ES-DE's media folder and the
 gamelist is not changed. ES-DE reads only jpg, png and webp pictures.</li>

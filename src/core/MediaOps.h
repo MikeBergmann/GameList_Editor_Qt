@@ -21,7 +21,10 @@ QVector<int> duplicateIndexes( const Gamelist& aList );
 // A folder ROM ("dig.scummvm") is one candidate; its contents are not.
 QStringList unlistedRoms( const Gamelist& aList );
 
-// Files named after a game's ROM, for games whose link is empty or dead.
+// Why linking (or aRename: renaming) media has nothing to do in this layout; empty when it has.
+QString mediaActionNotice( const Gamelist& aList, bool aRename );
+
+// Files named after a game's ROM (LaunchBox: its title), for games whose link is empty or dead.
 QVector<MediaLink> unlinkedMedia( const Gamelist& aList );
 
 // Linked files that exist but are not named after their ROM. Entries that must

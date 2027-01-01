@@ -348,6 +348,35 @@ TEST( ActionsController, LinkingAndRenamingDoNothingUnderEsde )
    EXPECT_TRUE( actions.find( ActionsController::DeleteOrphans ) );
 }
 
+TEST( GamesController, LaunchBoxHasNoKidGameFilterOrField )
+{
+   Fixture fixture;
+   writeFile( fixture.path( "LaunchBox/Data/Platforms/Nintendo Game Boy.xml" ),
+              "<LaunchBox><Platform><Name>Nintendo Game Boy</Name></Platform><Game><Title>A</Title>"
+              "<ApplicationPath>/x/a.gb</ApplicationPath><Favorite>true</Favorite></Game>"
+              "</LaunchBox>" );
+   LibraryController library;
+   GamesController games( &library );
+   GameEditController edit( &library, &games );
+   ASSERT_TRUE( games.categoryNames().contains( QStringLiteral( "Kid Game" ) ) );
+   games.setCategory( static_cast<int>( FilterCategory::KidGame ) );
+
+   ASSERT_TRUE( library.openRoot( fixture.path( "LaunchBox" ) ) );
+   ASSERT_TRUE( library.selectSystem( 0 ) );
+
+   EXPECT_FALSE( games.categoryNames().contains( QStringLiteral( "Kid Game" ) ) );
+   EXPECT_EQ( games.category(), static_cast<int>( FilterCategory::All ) );
+   EXPECT_FALSE( edit.hasKidGame() );
+
+   games.setCategoryRow( static_cast<int>( games.categoryNames().indexOf( "Favorite" ) ) );
+   EXPECT_EQ( games.category(), static_cast<int>( FilterCategory::Favorite ) )
+      << "the rows after the missing one still mean their own category";
+
+   ActionsController actions( &library );
+   EXPECT_FALSE( actions.find( ActionsController::RenameMedia ) );
+   EXPECT_TRUE( actions.error().contains( QStringLiteral( "title" ) ) );
+}
+
 TEST( GamesController, FiltersAndCountsLikeTheDesktopList )
 {
    MobileFixture fixture;

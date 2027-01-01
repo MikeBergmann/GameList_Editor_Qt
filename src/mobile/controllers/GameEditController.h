@@ -20,6 +20,7 @@ class GameEditController : public QObject
 {
    Q_OBJECT
    Q_PROPERTY( QVariantMap values READ values NOTIFY valuesChanged )
+   Q_PROPERTY( bool hasKidGame READ hasKidGame NOTIFY valuesChanged )
    Q_PROPERTY( bool dirty READ isDirty NOTIFY dirtyChanged )
    Q_PROPERTY( QString error READ error NOTIFY errorChanged )
    Q_PROPERTY( QString imageSource READ imageSource NOTIFY mediaChanged )
@@ -38,6 +39,8 @@ public:
    // The 12 editable fields by key (name, genre, rating, players, developer, publisher,
    // releaseDate, description, region, kidGame, hidden, favorite) plus the read-only romPath.
    QVariantMap values() const;
+   // False when the layout has no such field (LaunchBox).
+   bool hasKidGame() const;
    bool isDirty() const;
    const QString& error() const { return FError; }
    // A file URL, empty without a picture. The query changes whenever the file may have, so an
