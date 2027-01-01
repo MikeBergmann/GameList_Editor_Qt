@@ -575,7 +575,8 @@ void Frm_Editor::openRootFolder( const QString& aRootPath )
          this, QStringLiteral( "Information" ),
          QStringLiteral( "Oops !! It looks like you selected the wrong folder !\n"
                          "Please select the root folder where your systems folders are stored,\n"
-                         "or the ES-DE folder (the one with gamelists and settings)." ) );
+                         "the ES-DE folder (the one with gamelists and settings),\n"
+                         "or the LaunchBox for Android folder (the one with Data and Images)." ) );
       return;
    }
 
@@ -651,9 +652,13 @@ void Frm_Editor::bindGamelist( Gamelist* aGamelist )
    FEditPanel->setGamelist( aGamelist );
    FScrapePanel->setGamelist( aGamelist );
 
-   setWindowTitle( aGamelist && aGamelist->conventionalMedia()
-                      ? QStringLiteral( "GameList Editor Qt - ES-DE" )
-                      : QStringLiteral( "GameList Editor Qt" ) );
+   QString title = QStringLiteral( "GameList Editor Qt" );
+   switch ( aGamelist ? aGamelist->system().layout : SystemLayout::Legacy ) {
+      case SystemLayout::Esde: title += QStringLiteral( " - ES-DE" ); break;
+      case SystemLayout::LaunchBox: title += QStringLiteral( " - LaunchBox (view only)" ); break;
+      case SystemLayout::Legacy: break;
+   }
+   setWindowTitle( title );
 }
 
 void Frm_Editor::runAction( SystemAction aAction )

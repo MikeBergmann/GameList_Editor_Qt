@@ -173,6 +173,19 @@ SystemKind systemKindFromFolder( const QString& aFolderName )
    return skOther;
 }
 
+SystemKind systemKindFromLaunchBox( const QString& aPlatform )
+{
+   for ( const SystemKind general : { skARC, skAM } ) {
+      if ( aPlatform == QLatin1String( Cst_Systems[general].lbName ) )
+         return general;
+   }
+   for ( int kind = 0; kind < skOther; ++kind ) {
+      if ( !aPlatform.isEmpty() && aPlatform == QLatin1String( Cst_Systems[kind].lbName ) )
+         return static_cast<SystemKind>( kind );
+   }
+   return skOther;
+}
+
 SystemKind systemKindFromIndex( int aValue )
 {
    return aValue >= 0 && aValue < skCount ? static_cast<SystemKind>( aValue ) : skOther;

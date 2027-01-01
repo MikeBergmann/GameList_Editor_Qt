@@ -173,6 +173,15 @@ private:
 
    Result<> checkIndex( int aIndex ) const;
 
+   // Limitation: LaunchBox libraries are only read. Upgrade: GUIDs, thumb links and flags.
+   Result<> checkWritable() const;
+
+   // The ROM file a <path> names here. LaunchBox: an absolute path on the device.
+   QString romFile( const QString& aLink ) const;
+   // LaunchBox: the ROM folder is not stored, it is the one all the ROMs share.
+   QString launchBoxRomDir() const;
+   QHash<QString, QStringList> launchBoxVariants() const;
+
    // Whether an entry other than aSkip (-1: none) has the same file in aMember.
    bool sharedFile( int aSkip, const QString& aPath, QString Game::*aMember ) const;
 

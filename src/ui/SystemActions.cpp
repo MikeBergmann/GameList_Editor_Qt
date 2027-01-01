@@ -185,7 +185,7 @@ std::optional<SystemKind> chooseSystemKind( QWidget* aParent, const SystemEntry&
 {
    // The mapping is only consulted for folders the tables do not know, so for a
    // known one it would be saved and then silently ignored.
-   if ( systemKindFromFolder( aSystem.folderName ) != skOther ) {
+   if ( kindIsKnown( aSystem ) ) {
       QMessageBox::information( aParent, QStringLiteral( "GameList Editor Qt" ),
                                 QStringLiteral( "This folder name is already a known system." ) );
       return std::nullopt;

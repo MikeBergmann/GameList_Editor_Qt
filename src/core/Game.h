@@ -3,6 +3,7 @@
 #include <QDateTime>
 #include <QFileInfo>
 #include <QString>
+#include <QStringList>
 
 // One <game> node of gamelist.xml. Plain data: the XML layer fills it in.
 struct Game
@@ -42,6 +43,9 @@ struct Game
    QString physicalRomPath;
    QString physicalImagePath;
    QString physicalVideoPath;
+
+   // LaunchBox: other ROMs of the same game (region, revision), resolved like the one above.
+   QStringList variantRoms;
 
    QString romName() const { return QFileInfo( romPath ).fileName(); }
    QString romNameWoExt() const { return QFileInfo( romPath ).completeBaseName(); }

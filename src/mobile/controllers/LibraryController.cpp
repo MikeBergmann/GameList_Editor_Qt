@@ -42,8 +42,7 @@ QStringList LibraryController::kindLabels() const
 
 bool LibraryController::canSetKind( int aSystem ) const
 {
-   return aSystem >= 0 && aSystem < FSystems.size() &&
-          systemKindFromFolder( FSystems.at( aSystem ).folderName ) == skOther;
+   return aSystem >= 0 && aSystem < FSystems.size() && !kindIsKnown( FSystems.at( aSystem ) );
 }
 
 int LibraryController::kindChoice( int aSystem ) const

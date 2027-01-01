@@ -1,5 +1,6 @@
 #include "Gamelist.h"
 
+#include "LaunchBoxLibrary.h"
 #include "PathUtil.h"
 #include "RomFiles.h"
 
@@ -19,6 +20,10 @@ namespace {
 // ES-DE writes <alternativeEmulator> beside <gameList>, and XML allows one root: the file
 // is parsed under this wrapper, which load() then takes out again.
 constexpr QLatin1StringView Cst_Wrapper{ "gle-root" };
+
+constexpr QLatin1StringView Cst_LaunchBoxId{ "ID" };
+constexpr QLatin1StringView Cst_LaunchBoxVariant{ "AdditionalApplication" };
+constexpr QLatin1StringView Cst_LaunchBoxGameId{ "GameID" };
 
 // A session backup is "<gamelist>.<stamp>.bak"; the search glob is made from the same stamp.
 const QString Cst_BackupStamp = QStringLiteral( ".yyyyMMdd-HHmmss" );
@@ -96,7 +101,10 @@ Result<> Gamelist::load( const SystemEntry& aSystem, bool aAllowEmpty )
    if ( QDomNode declaration = FDocument.firstChild(); declaration.isProcessingInstruction() )
       declaration.toProcessingInstruction().setData( QStringLiteral( "version=\"1.0\"" ) );
 
-   FRomDir = romDirOf( aSystem );
+   const bool launchBox = aSystem.layout == SystemLayout::LaunchBox;
+   FRomDir = launchBox ? launchBoxRomDir() : romDirOf( aSystem );
+   const QHash<QString, QStringList> variants =
+      launchBox ? launchBoxVariants() : QHash<QString, QStringList>();
    FFoldsCase = volumeFoldsCase( aSystem.gamelistPath );
    FMedia = makeMediaLayout( aSystem, FRomDir, FFoldsCase );
    FMedia->scan();
@@ -107,7 +115,9 @@ Result<> Gamelist::load( const SystemEntry& aSystem, bool aAllowEmpty )
       if ( !node.hasChildNodes() )
          continue;
 
-      const Game game = gameFromNode( node );
+      Game game = gameFromNode( node );
+      game.variantRoms = variants.value( childText( node, Cst_LaunchBoxId ) );
+      game.variantRoms.removeAll( game.physicalRomPath );
       FMedia->learnStyle( game );
       FEntries.append( { game, node } );
    }
@@ -118,6 +128,40 @@ Result<> Gamelist::load( const SystemEntry& aSystem, bool aAllowEmpty )
    countDuplicates();
 
    return {};
+}
+
+QString Gamelist::romFile( const QString& aLink ) const
+{
+   if ( FSystem.layout != SystemLayout::LaunchBox )
+      return physicalPath( FRomDir, aLink );
+
+   // Windows does not take "/storage/..." for an absolute path.
+   const QString path = mapDevicePath( FSystem.romMap, aLink );
+   return path.startsWith( QLatin1Char( '/' ) ) ? resolvePath( QDir::cleanPath( path ) )
+                                                : physicalPath( FSystem.mediaDir, path );
+}
+
+QString Gamelist::launchBoxRomDir() const
+{
+   // Limitation: ROMs on two cards share only /storage. Upgrade: a ROM folder per game.
+   QStringList roms;
+   for ( QDomElement node = FGameList.firstChildElement( format().game ); !node.isNull();
+         node = node.nextSiblingElement( format().game ) ) {
+      if ( const QString path = childText( node, format().path ); !path.isEmpty() )
+         roms << mapDevicePath( FSystem.romMap, path );
+   }
+   return roms.isEmpty() ? romDirOf( FSystem ) : commonFolder( roms );
+}
+
+QHash<QString, QStringList> Gamelist::launchBoxVariants() const
+{
+   QHash<QString, QStringList> variants;
+   for ( QDomElement node = FGameList.firstChildElement( Cst_LaunchBoxVariant ); !node.isNull();
+         node = node.nextSiblingElement( Cst_LaunchBoxVariant ) ) {
+      if ( const QString rom = romFile( childText( node, format().path ) ); !rom.isEmpty() )
+         variants[childText( node, Cst_LaunchBoxGameId )] << rom;
+   }
+   return variants;
 }
 
 Game Gamelist::gameFromNode( const QDomElement& aNode ) const
@@ -133,7 +177,7 @@ Game Gamelist::gameFromNode( const QDomElement& aNode ) const
    for ( const GamelistFormat::FlagTag& flag : format().flags )
       game.*flag.stored = gamelistFlag( childText( aNode, flag.tag ) );
 
-   game.physicalRomPath = physicalPath( FRomDir, game.romPath );
+   game.physicalRomPath = romFile( game.romPath );
    game.isOrphan = fileMissing( game.physicalRomPath );
    FMedia->resolve( game );
    return game;
@@ -215,6 +259,13 @@ Result<> Gamelist::checkIndex( int aIndex ) const
    return {};
 }
 
+Result<> Gamelist::checkWritable() const
+{
+   if ( FSystem.layout == SystemLayout::LaunchBox )
+      return Error{ QStringLiteral( "A LaunchBox library can only be viewed for now." ) };
+   return {};
+}
+
 QString Gamelist::backupPath( const QString& aGamelistPath )
 {
    return aGamelistPath + QDateTime::currentDateTime().toString( Cst_BackupStamp ) +
@@ -233,6 +284,9 @@ QString Gamelist::backupFilter( const QString& aGamelistName )
 
 Result<> Gamelist::save()
 {
+   if ( const Result<> writable = checkWritable(); !writable )
+      return writable;
+
    if ( !FBackedUp ) {
       const QString backup = backupPath( FSystem.gamelistPath );
       if ( !QFile::exists( backup ) && !QFile::copy( FSystem.gamelistPath, backup ) )
@@ -391,11 +445,11 @@ void Gamelist::applyFieldsTo( int aIndex, const GameFields& aValues, GameFieldSe
    for ( const GamelistFormat::TextTag& text : format().texts ) {
       if ( !( aWhich & text.field ) )
          continue;
-      // A value the format cannot hold, such as a malformed date, is blank in both.
       const QString& value = aValues.*text.value;
       const QString stored = text.toFile ? text.toFile( value ) : value;
       setChildText( node, text.tag, stored );
-      game.*text.stored = stored.isEmpty() ? QString() : value;
+      // Read back, so a value the format cannot hold, such as a malformed date, shows at once.
+      game.*text.stored = text.toDisplay ? text.toDisplay( stored ) : stored;
    }
 
    for ( const GamelistFormat::FlagTag& flag : format().flags ) {
@@ -453,6 +507,9 @@ void Gamelist::setMediaLink( int aIndex, bool aIsImage, const QString& aLink,
 
 Result<Gamelist::MediaWrite> Gamelist::applyImage( int aIndex, const QImage& aPicture )
 {
+   if ( const Result<> writable = checkWritable(); !writable )
+      return writable;
+
    Game& game = FEntries[aIndex].game;
    const QString link = freeMediaLink( aIndex, true );
    const QString target = writeTarget( FRomDir, link );
@@ -644,6 +701,9 @@ Result<int> Gamelist::linkMedia( const QVector<MediaLink>& aLinks )
 
 Result<int> Gamelist::renameMedia( const QVector<MediaRename>& aRenames )
 {
+   if ( const Result<> writable = checkWritable(); !writable )
+      return writable;
+
    if ( conventionalMedia() )
       return Error{ QStringLiteral(
          "ES-DE finds media by the ROM's name; renaming it would lose it." ) };
@@ -701,6 +761,9 @@ Result<Gamelist::MediaWrite> Gamelist::applyMediaFile( int aIndex, bool aIsImage
                                                        const QString& aSourcePath,
                                                        const QString& aSuffix )
 {
+   if ( const Result<> writable = checkWritable(); !writable )
+      return writable;
+
    Game& game = FEntries[aIndex].game;
    const QString link = freeMediaLink( aIndex, aIsImage, aSuffix );
    const QString target = writeTarget( FRomDir, link );

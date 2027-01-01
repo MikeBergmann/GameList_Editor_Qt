@@ -81,18 +81,18 @@ bool fileMissing( const QString& aPath )
    return aPath.isEmpty() || !QFileInfo::exists( aPath );
 }
 
-// Legacy: <image> and <video> hold the link.
+// Legacy and LaunchBox: the gamelist holds the link.
 class LinkedMedia : public MediaLayout
 {
 public:
-   explicit LinkedMedia( const QString& aRomDir ) : FRomDir( aRomDir ) {}
+   explicit LinkedMedia( const QString& aBaseDir ) : FBaseDir( aBaseDir ) {}
 
    bool linked() const override { return true; }
 
    void resolve( Game& aGame ) const override
    {
-      aGame.physicalImagePath = physicalPath( FRomDir, aGame.imagePath );
-      aGame.physicalVideoPath = physicalPath( FRomDir, aGame.videoPath );
+      aGame.physicalImagePath = physicalPath( FBaseDir, aGame.imagePath );
+      aGame.physicalVideoPath = physicalPath( FBaseDir, aGame.videoPath );
       aGame.missingImage = fileMissing( aGame.physicalImagePath );
       aGame.missingVideo = fileMissing( aGame.physicalVideoPath );
    }
@@ -135,7 +135,7 @@ private:
          aStyle = { true, folderOf( aLink ), dashOf( aGame, aLink, aDash ) };
    }
 
-   QString FRomDir;
+   QString FBaseDir;
    Style FImage;
    Style FVideo;
 };
@@ -242,6 +242,7 @@ std::unique_ptr<MediaLayout> makeMediaLayout( const SystemEntry& aSystem, const 
 {
    switch ( aSystem.layout ) {
       case SystemLayout::Esde: return std::make_unique<NamedMedia>( aSystem.mediaDir, aFoldsCase );
+      case SystemLayout::LaunchBox: return std::make_unique<LinkedMedia>( aSystem.mediaDir );
       case SystemLayout::Legacy: break;
    }
    return std::make_unique<LinkedMedia>( aRomDir );

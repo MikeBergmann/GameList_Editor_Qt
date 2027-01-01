@@ -2,6 +2,8 @@
 
 #include "Resources.h"
 
+#include <QRegularExpression>
+
 namespace {
 
 const GamelistFormat& emulationStationFormat()
@@ -37,11 +39,98 @@ const GamelistFormat& emulationStationFormat()
    return format;
 }
 
+QString launchBoxDateToDisplay( const QString& aValue )
+{
+   return isoDateToDisplay( aValue.left( 10 ) );
+}
+
+// Limitation: LaunchBox has no partly known date, so a year becomes its first day.
+QString displayDateToLaunchBox( const QString& aDate )
+{
+   return displayDateToDate( aDate ).toString( Qt::ISODate );
+}
+
+// 0 to 5 stars, where 0 is unrated; the editor has 0 to 1.
+QString starsToRating( const QString& aStars )
+{
+   const double stars = aStars.toDouble();
+   return stars > 0 ? QString::number( stars / 5 ) : QString();
+}
+
+QString ratingToStars( const QString& aRating )
+{
+   QString rating = aRating;
+   rating.replace( QLatin1Char( ',' ), QLatin1Char( '.' ) );
+   return QString::number( rating.toDouble() * 5 );
+}
+
+QString maxPlayersToDisplay( const QString& aValue )
+{
+   return aValue == QLatin1String( "0" ) ? QString() : aValue;
+}
+
+QString playersToMaxPlayers( const QString& aPlayers )
+{
+   static const QRegularExpression lastNumber( QStringLiteral( "(\\d+)\\D*$" ) );
+   const QString players = lastNumber.match( aPlayers ).captured( 1 );
+   return players.isEmpty() ? QStringLiteral( "0" ) : players;
+}
+
+// The device's local time, as <lastplayed> is; the offset is dropped.
+QString launchBoxTimeToGamelist( const QString& aValue )
+{
+   return QDateTime::fromString( aValue.left( 19 ), Qt::ISODate )
+      .toString( QStringLiteral( "yyyyMMdd'T'HHmmss" ) );
+}
+
+const GamelistFormat& launchBoxFormat()
+{
+   static const GamelistFormat format{
+      QLatin1StringView( "LaunchBox" ),
+      QLatin1StringView( "Game" ),
+      QLatin1StringView( "ApplicationPath" ),
+      QLatin1StringView( "Title" ),
+      QLatin1StringView( "AndroidBoxFrontFullPath" ),
+      QLatin1StringView( "AndroidVideoPath" ),
+      2,
+      {
+         { QLatin1StringView( "Title" ), &Game::name, gfName, &GameFields::name },
+         { QLatin1StringView( "Genre" ), &Game::genre, gfGenre, &GameFields::genre },
+         // <Rating> is the age rating.
+         { QLatin1StringView( "StarRatingFloat" ), &Game::rating, gfRating, &GameFields::rating,
+           starsToRating, ratingToStars },
+         { QLatin1StringView( "MaxPlayers" ), &Game::players, gfPlayers, &GameFields::players,
+           maxPlayersToDisplay, playersToMaxPlayers },
+         { QLatin1StringView( "Developer" ), &Game::developer, gfDeveloper,
+           &GameFields::developer },
+         { QLatin1StringView( "Publisher" ), &Game::publisher, gfPublisher,
+           &GameFields::publisher },
+         { QLatin1StringView( "Notes" ), &Game::description, gfDescription,
+           &GameFields::description },
+         { QLatin1StringView( "Region" ), &Game::region, gfRegion, &GameFields::region },
+         { QLatin1StringView( "ReleaseDate" ), &Game::releaseDate, gfReleaseDate,
+           &GameFields::releaseDate, launchBoxDateToDisplay, displayDateToLaunchBox },
+         { QLatin1StringView( "PlayCount" ), &Game::playcount },
+         { QLatin1StringView( "LastPlayedDate" ),
+           &Game::lastplayed,
+           {},
+           nullptr,
+           launchBoxTimeToGamelist },
+      },
+      {
+         { QLatin1StringView( "Hide" ), &Game::hidden, gfHidden, &GameFields::hidden },
+         { QLatin1StringView( "Favorite" ), &Game::favorite, gfFavorite, &GameFields::favorite },
+      }
+   };
+   return format;
+}
+
 }  // namespace
 
 const GamelistFormat& gamelistFormat( SystemLayout aLayout )
 {
    switch ( aLayout ) {
+      case SystemLayout::LaunchBox: return launchBoxFormat();
       case SystemLayout::Legacy:
       case SystemLayout::Esde: break;
    }

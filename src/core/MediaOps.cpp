@@ -104,6 +104,8 @@ QStringList unlistedRoms( const Gamelist& aList )
    for ( int index = 0; index < aList.count(); ++index ) {
       if ( !aList.at( index ).physicalRomPath.isEmpty() )
          listed.insert( fileKey( aList.at( index ).physicalRomPath, aList.foldsCase() ) );
+      for ( const QString& variant : aList.at( index ).variantRoms )
+         listed.insert( fileKey( variant, aList.foldsCase() ) );
    }
 
    // Media is not a ROM: skip the folders the gamelist keeps its art in (when
