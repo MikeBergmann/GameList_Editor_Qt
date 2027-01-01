@@ -116,6 +116,8 @@ const GamelistFormat& launchBoxFormat()
          { QLatin1StringView( "Region" ), &Game::region, gfRegion, &GameFields::region },
          { QLatin1StringView( "ReleaseDate" ), &Game::releaseDate, gfReleaseDate,
            &GameFields::releaseDate, launchBoxDateToDisplay, displayDateToLaunchBox },
+         { QLatin1StringView( "DatabaseID" ), &Game::databaseId, gfDatabaseId,
+           &GameFields::databaseId },
          { QLatin1StringView( "PlayCount" ), &Game::playcount },
          { QLatin1StringView( "LastPlayedDate" ),
            &Game::lastplayed,

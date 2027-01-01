@@ -86,8 +86,8 @@ private:
    };
    struct Entry
    {
-      QString name, releaseDate, releaseYear, overview, maxPlayers, genres, developer, publisher,
-         rating;
+      QString id, name, releaseDate, releaseYear, overview, maxPlayers, genres, developer,
+         publisher, rating;
       QVector<Alt> alts;
       QVector<Image> images;
    };

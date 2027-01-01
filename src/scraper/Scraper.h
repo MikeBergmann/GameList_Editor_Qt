@@ -46,6 +46,7 @@ struct ScrapedInfo
    QString developer;
    QString players;
    QString rating;
+   QString databaseId;  // LaunchBox Games Database only
 
    QVector<MediaInfo> pictures;  // already filtered to the requested media types
    QString videoLink;            // empty unless offered and requested

@@ -32,7 +32,8 @@ constexpr QLatin1StringView Cst_LaunchBoxModified{ "DateModified" };
 QString launchBoxNow()
 {
    const QDateTime now = QDateTime::currentDateTime();
-   return now.toOffsetFromUtc( now.offsetFromUtc() ).toString( Qt::ISODateWithMs );
+   // Qt writes "Z" for UTC; LaunchBox always writes a numeric offset.
+   return now.toString( QStringLiteral( "yyyy-MM-dd'T'HH:mm:ss.zzzttt" ) );
 }
 
 // A session backup is "<gamelist>.<stamp>.bak"; the search glob is made from the same stamp.

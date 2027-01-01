@@ -229,6 +229,7 @@ TEST( LaunchBoxDb, FindsByRomNameThenGameName )
    const auto byRom = db.find( query( QStringLiteral( "Super Mario Bros. (World)" ) ) );
    ASSERT_TRUE( byRom );
    EXPECT_EQ( byRom.value().info.name, QStringLiteral( "Super Mario Bros." ) );
+   EXPECT_FALSE( byRom.value().info.databaseId.isEmpty() );
 
    const auto byName =
       db.find( query( QStringLiteral( "smb1" ), QStringLiteral( "Super Mario Bros." ) ) );

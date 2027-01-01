@@ -396,6 +396,25 @@ TEST_F( LaunchBoxLibrary, KidGameIsNeitherOfferedNorSaved )
    EXPECT_EQ( bytesOf( xml ), Cst_GameBoy ) << "nothing to store, so no save and no new date";
 }
 
+TEST_F( LaunchBoxLibrary, AScrapeStoresTheDatabaseIdAndAnEditKeepsIt )
+{
+   Gamelist list;
+   ASSERT_TRUE( list.load( systems().at( 0 ) ) );
+   GameFields values = gameFields( list.at( 0 ) );
+   values.databaseId = QStringLiteral( "4711" );
+
+   ASSERT_TRUE( applyScrape( list, 0, values, true, QImage(), QString() ) );
+   EXPECT_TRUE( bytesOf( xml ).contains( "<DatabaseID>4711</DatabaseID>" ) );
+
+   values.databaseId.clear();
+   values.genre = QStringLiteral( "Shooter" );
+   ASSERT_TRUE( applyScrape( list, 0, values, true, QImage(), QString() ) );
+   ASSERT_TRUE( list.load( systems().at( 0 ) ) );
+   EXPECT_EQ( list.at( 0 ).databaseId, QStringLiteral( "4711" ) )
+      << "the edit panel and screenscraper.fr know no id";
+   EXPECT_EQ( list.at( 0 ).genre, QStringLiteral( "Shooter" ) );
+}
+
 TEST_F( LaunchBoxLibrary, ExistingMediaIsFoundByTheTitle )
 {
    const QString full = QStringLiteral( "Images/Nintendo Game Boy/Box - Front - Full/2021_ Moon" );

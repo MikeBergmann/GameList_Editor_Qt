@@ -1107,6 +1107,38 @@ TEST( ScrapeController, LaunchBoxFillsTheFieldsFromTheLocalDump )
    EXPECT_FALSE( scrape.hasVideo() );
 }
 
+TEST( ScrapeController, LaunchBoxStoresItsDatabaseIdOnlyInALaunchBoxLibrary )
+{
+   LaunchBoxFixture fixture;
+   fixture.cacheDump();
+   const QString xml =
+      fixture.path( "LaunchBox/Data/Platforms/Super Nintendo Entertainment System.xml" );
+   const QString rom = fixture.path( "snes/Sonic.zip" );
+   writeFile( xml,
+              "<LaunchBox><Platform><Name>Super Nintendo Entertainment System</Name></Platform>"
+              "<Game><Title>Sonic the Hedgehog</Title><ApplicationPath>" +
+                 rom.toUtf8() + "</ApplicationPath></Game></LaunchBox>" );
+   ScrapeController scrape( &fixture.library, &fixture.games, nullptr, fixture.dump.path() );
+   scrape.setSource( ScrapeController::LaunchBox );
+
+   const auto scrapeAndSave = [&] {
+      fixture.games.select( 0 );
+      scrape.scrape();
+      waitFor( [&] { return !scrape.isBusy(); } );
+      ASSERT_TRUE( scrape.hasResult() ) << scrape.error().toStdString();
+      scrape.save();
+      waitFor( [&] { return !scrape.isBusy(); } );
+      ASSERT_TRUE( scrape.error().isEmpty() ) << scrape.error().toStdString();
+   };
+   scrapeAndSave();
+   EXPECT_TRUE( fixture.library.gamelist()->at( 0 ).databaseId.isEmpty() );
+
+   ASSERT_TRUE( fixture.library.openRoot( fixture.path( "LaunchBox" ) ) );
+   ASSERT_TRUE( fixture.library.selectSystem( 0 ) );
+   scrapeAndSave();
+   EXPECT_EQ( fixture.library.gamelist()->at( 0 ).databaseId, QStringLiteral( "1" ) );
+}
+
 TEST( ScrapeController, LaunchBoxNeedsTheDumpAndAPlatform )
 {
    LaunchBoxFixture fixture;

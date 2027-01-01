@@ -243,6 +243,7 @@ Result<> LaunchBoxDb::loadMetadata( QIODevice& aDevice, const QString& aPlatform
       if ( f.value( QStringLiteral( "Platform" ) ) != aPlatform )
          return true;
       Entry game;
+      game.id = f.value( QStringLiteral( "DatabaseID" ) );
       game.name = f.value( QStringLiteral( "Name" ) );
       game.releaseDate = f.value( QStringLiteral( "ReleaseDate" ) );
       game.releaseYear = f.value( QStringLiteral( "ReleaseYear" ) );
@@ -254,7 +255,7 @@ Result<> LaunchBoxDb::loadMetadata( QIODevice& aDevice, const QString& aPlatform
       game.rating = f.value( QStringLiteral( "CommunityRating" ) );
 
       const int index = static_cast<int>( FGames.size() );
-      byId.insert( f.value( QStringLiteral( "DatabaseID" ) ), index );
+      byId.insert( game.id, index );
       const QString key = launchBoxNameKey( game.name );
       if ( !key.isEmpty() )
          FByKey[key].append( index );
@@ -457,6 +458,7 @@ QVector<LaunchBoxCandidate> LaunchBoxDb::similar( const QString& aText, int aLim
 ScrapedInfo LaunchBoxDb::toInfo( const Entry& aGame, const LaunchBoxQuery& aQuery ) const
 {
    ScrapedInfo info;
+   info.databaseId = aGame.id;
    info.name = aGame.name;
    info.description = aGame.overview;
    info.developer = aGame.developer;
