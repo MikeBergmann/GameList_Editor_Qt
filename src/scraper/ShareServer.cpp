@@ -178,9 +178,10 @@ void ShareServer::handle( QTcpSocket* aSocket, const QByteArray& aHead )
    if ( parts.size() == 2 && parts.at( 1 ) == "systems" ) {
       QJsonArray list;
       for ( const SystemEntry& system : std::as_const( FSystems ) ) {
-         list.append( QJsonObject{ { QStringLiteral( "folder" ), system.folderName },
-                                   { QStringLiteral( "kind" ), static_cast<int>( system.kind ) },
-                                   { QStringLiteral( "esde" ), system.layout == SystemLayout::Esde } } );
+         list.append(
+            QJsonObject{ { QStringLiteral( "folder" ), system.folderName },
+                         { QStringLiteral( "kind" ), static_cast<int>( system.kind ) },
+                         { QStringLiteral( "esde" ), system.layout == SystemLayout::Esde } } );
       }
       return reply( aSocket, 200, QJsonDocument( list ).toJson( QJsonDocument::Compact ),
                     "application/json" );

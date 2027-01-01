@@ -27,7 +27,7 @@ const QString Cst_KeyMd5 = QStringLiteral( "md5" );
 QString baseDirOf( const SystemEntry& aSystem, SnapshotFile::Kind aKind )
 {
    return aKind != SnapshotFile::Rom && aSystem.layout == SystemLayout::Esde ? aSystem.mediaDir
-                                                                    : romDirOf( aSystem );
+                                                                             : romDirOf( aSystem );
 }
 
 }  // namespace

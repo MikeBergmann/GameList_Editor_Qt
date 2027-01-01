@@ -9,7 +9,11 @@
 
 #include <utility>
 
-enum class SystemLayout { Legacy, Esde };
+enum class SystemLayout
+{
+   Legacy,
+   Esde
+};
 
 // One system folder that holds a gamelist.xml: under the ROM root, or (ES-DE) under
 // the app-data folder's gamelists/, with the ROMs in romDir.
