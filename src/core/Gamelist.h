@@ -155,6 +155,9 @@ public:
    QString imageFolder() const { return FMedia->folder( true ); }
    QString videoFolder() const { return FMedia->folder( false ); }
 
+   // The folder media links are relative to.
+   const QString& mediaBaseDir() const { return launchBox() ? FSystem.mediaDir : FRomDir; }
+
    // ES-DE layout: media sits at <media>/<type>/<ROM path without extension>.<ext>, found by
    // that name. <image>/<video> are neither read nor written, and linking is not offered.
    bool conventionalMedia() const { return !FMedia->linked(); }
@@ -173,14 +176,32 @@ private:
 
    Result<> checkIndex( int aIndex ) const;
 
-   // Limitation: LaunchBox libraries are only read. Upgrade: GUIDs, thumb links and flags.
-   Result<> checkWritable() const;
+   struct Entry
+   {
+      Game game;
+      QDomElement node;
+   };
+
+   // A copy to put back with restore(), which also undoes elements added since.
+   Entry copyOf( int aIndex ) const;
+   void restore( int aIndex, const Entry& aBefore );
+
+   bool launchBox() const { return FSystem.layout == SystemLayout::LaunchBox; }
 
    // The ROM file a <path> names here. LaunchBox: an absolute path on the device.
    QString romFile( const QString& aLink ) const;
    // LaunchBox: the ROM folder is not stored, it is the one all the ROMs share.
    QString launchBoxRomDir() const;
    QHash<QString, QStringList> launchBoxVariants() const;
+   // The fields LaunchBox needs in a new <Game>, besides path and title.
+   void fillNewLaunchBoxGame( QDomElement aNode );
+   // LaunchBox syncs by this date, so every change to a game sets it. Nothing elsewhere.
+   void touch( QDomElement aNode );
+
+   // LaunchBox: every media link of a game, screenshots and logos included; empty elsewhere.
+   QStringList launchBoxLinks( const QDomElement& aNode ) const;
+   // Those of aLinks' files in the library that no game links to any more.
+   QStringList unlinkedFiles( const QStringList& aLinks ) const;
 
    // Whether an entry other than aSkip (-1: none) has the same file in aMember.
    bool sharedFile( int aSkip, const QString& aPath, QString Game::*aMember ) const;
@@ -200,7 +221,8 @@ private:
 
    QDomElement ensureChild( QDomElement aNode, QLatin1StringView aName );
    void setChildText( QDomElement aNode, QLatin1StringView aName, const QString& aText );
-   // An empty aLink removes the element, so a game that had none gets none.
+   // An empty aLink removes the element (LaunchBox: empties it), so a game that had none gets
+   // none. LaunchBox: thumb link and flags too.
    void setLinkText( QDomElement aNode, bool aIsImage, const QString& aLink );
 
    // The one place a game's image or video link changes: DOM and Game together.
@@ -217,7 +239,7 @@ private:
       QString backup;  // what was there before, moved aside; empty if nothing was
       QString movedFrom;  // the old name of a renamed file; empty unless a rename
       QString stale;  // ES-DE: the same media in another format, dropped once committed
-      Game before;  // the game as it was, link text included
+      Entry before;
    };
 
    // Does not save. On an Error nothing has changed.
@@ -240,7 +262,6 @@ private:
    [[nodiscard]] Error rollbackMedia( const QVector<MediaWrite>& aWrites, const QString& aCause );
    // Empty, or what was left behind.
    QString undoMedia( const MediaWrite& aWrite );
-   void restoreLink( int aIndex, bool aIsImage, const Game& aBefore );
 
    void countDuplicates();
 
@@ -250,11 +271,6 @@ private:
    QDomDocument FDocument;
    QDomElement FGameList;
 
-   struct Entry
-   {
-      Game game;
-      QDomElement node;
-   };
    QVector<Entry> FEntries;
 
    bool FFoldsCase = false;

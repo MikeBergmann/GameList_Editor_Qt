@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QXmlStreamReader>
 
 QString launchBoxPlatformDir( const QString& aRoot )
@@ -48,6 +49,27 @@ QString mapDevicePath( const PathMap& aMap, const QString& aPath )
    if ( aMap.device.isEmpty() || !aPath.startsWith( aMap.device + QLatin1Char( '/' ) ) )
       return aPath;
    return aMap.local + aPath.mid( aMap.device.size() );
+}
+
+QString toDevicePath( const PathMap& aMap, const QString& aPath )
+{
+   return mapDevicePath( { aMap.local, aMap.device }, aPath );
+}
+
+QString launchBoxFileName( const QString& aTitle )
+{
+   static const QRegularExpression replaced( QStringLiteral( R"([\\/:*?"<>|'])" ) );
+   QString name = aTitle;
+   return name.replace( replaced, QStringLiteral( "_" ) );
+}
+
+QByteArray launchBoxXml( const QByteArray& aXml )
+{
+   // Text cannot look like an element: its "<" is escaped.
+   static const QRegularExpression emptyElement( QStringLiteral( "<([^<>\\s/]+)/>" ) );
+   QString xml = QString::fromUtf8( aXml );
+   xml.replace( emptyElement, QStringLiteral( "<\\1 />" ) );
+   return xml.trimmed().toUtf8();
 }
 
 QString commonFolder( const QStringList& aFiles )

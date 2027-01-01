@@ -97,6 +97,15 @@ struct LaunchBoxLibrary : testing::Test
    }
 };
 
+QImage picture()
+{
+   QImage image( 2, 2, QImage::Format_RGB32 );
+   image.fill( Qt::red );
+   return image;
+}
+
+constexpr QLatin1StringView Cst_Platform{ "Platform" };
+
 QByteArray bytesOf( const QString& aPath )
 {
    QFile file( aPath );
@@ -200,30 +209,176 @@ TEST_F( LaunchBoxLibrary, WithoutAMapTheDevicePathsStand )
    EXPECT_TRUE( list.at( 0 ).isOrphan );
 }
 
-TEST_F( LaunchBoxLibrary, NothingIsWrittenYet )
+TEST_F( LaunchBoxLibrary, AnEditChangesOnlyItsLinesAndTheDate )
 {
    Gamelist list;
    ASSERT_TRUE( list.load( systems().at( 0 ) ) );
-   QImage picture( 2, 2, QImage::Format_RGB32 );
-   picture.fill( Qt::red );
-   GameFields values;
-   values.name = QStringLiteral( "Changed" );
+   ASSERT_TRUE( list.save() );
+   EXPECT_EQ( bytesOf( xml ), Cst_GameBoy ) << "a save without an edit must not touch a byte";
 
-   EXPECT_FALSE( list.setFields( { 0 }, values, gfName ) );
-   EXPECT_FALSE( list.setImage( 1, picture ) );
+   GameFields values;
+   values.genre = QStringLiteral( "Puzzle" );
+   values.releaseDate = QStringLiteral( "01/02/1990" );
+   values.rating = QStringLiteral( "0.5" );
+   values.favorite = 0;
+   ASSERT_TRUE( list.setFields( { 0 }, values, filledFields( values ) ) );
+
+   QByteArray expected = Cst_GameBoy;
+   expected.replace( "<Genre>Adventure", "<Genre>Puzzle" );
+   expected.replace( "2023-03-31", "1990-02-01" );
+   expected.replace( "<StarRatingFloat>4.5", "<StarRatingFloat>2.5" );
+   expected.replace( "<Favorite>true", "<Favorite>false" );
+   const QString modified = list.domText( 0, QLatin1StringView( "DateModified" ) );
+   expected.replace(
+      "Box - Front - Full/2021_ Moon.jpg</AndroidBoxFrontFullPath>\n    <AndroidVideoPath>Videos/Nintendo Game Boy/2021_ Moon.mp4</AndroidVideoPath>\n",
+      "Box - Front - Full/2021_ Moon.jpg</AndroidBoxFrontFullPath>\n    <AndroidVideoPath>Videos/Nintendo Game Boy/2021_ Moon.mp4</AndroidVideoPath>\n    <DateModified>" +
+         modified.toUtf8() + "</DateModified>\n" );
+   EXPECT_EQ( bytesOf( xml ), expected );
+   const QDateTime when = QDateTime::fromString( modified, Qt::ISODateWithMs );
+   EXPECT_LT( qAbs( when.secsTo( QDateTime::currentDateTime() ) ), 60 ) << modified.toStdString();
+   EXPECT_EQ( modified.size(), 29 ) << "milliseconds and an offset: " << modified.toStdString();
+}
+
+TEST_F( LaunchBoxLibrary, ANewGameGetsAnIdItsPlatformAndTheDevicePath )
+{
+   Gamelist list;
+   ASSERT_TRUE( list.load( systems().at( 0 ) ) );
+
+   const Result<int> added =
+      list.addGames( { dir.filePath( QStringLiteral( "roms/gb/New.gb" ) ) } );
+   ASSERT_TRUE( added ) << added.error().toStdString();
+
+   Gamelist again;
+   ASSERT_TRUE( again.load( systems().at( 0 ) ) );
+   ASSERT_EQ( again.count(), 3 );
+   EXPECT_EQ( again.at( 2 ).romPath, QStringLiteral( "/storage/CARD/Games/gb/New.gb" ) );
+   EXPECT_FALSE( again.at( 2 ).isOrphan );
+   EXPECT_EQ( again.at( 2 ).name, QStringLiteral( "New" ) );
+   EXPECT_EQ( again.domText( 2, QLatin1StringView( "ID" ) ).size(), 36 );
+   EXPECT_EQ( again.domText( 2, Cst_Platform ), QStringLiteral( "Nintendo Game Boy" ) );
+   EXPECT_FALSE( again.domText( 2, QLatin1StringView( "DateAdded" ) ).isEmpty() );
+   const QByteArray content = bytesOf( xml );
+   EXPECT_LT( content.indexOf( "New.gb" ), content.indexOf( "<AdditionalApplication>" ) );
+}
+
+TEST_F( LaunchBoxLibrary, APictureReplacesFullAndThumbAndIsNamedByTitle )
+{
+   const QString images = root + QStringLiteral( "/Images/Nintendo Game Boy/Box - Front - " );
+   writeFile( images + QStringLiteral( "Thumb/2021_ Moon.jpg" ), "thumb" );
+   Gamelist list;
+   ASSERT_TRUE( list.load( systems().at( 0 ) ) );
+
+   ASSERT_TRUE( list.setImage( 0, picture() ) );
+
+   const QString link =
+      QStringLiteral( "Images/Nintendo Game Boy/Box - Front - Full/2021_ Moon.png" );
+   EXPECT_EQ( list.domText( 0, QLatin1StringView( "AndroidBoxFrontFullPath" ) ), link );
+   EXPECT_EQ( list.domText( 0, QLatin1StringView( "AndroidBoxFrontThumbPath" ) ), link );
+   EXPECT_EQ( list.domText( 0, QLatin1StringView( "BoxFrontImageDownloaded" ) ), Cst_True );
+   EXPECT_TRUE( QFileInfo::exists( root + QLatin1Char( '/' ) + link ) );
+   EXPECT_FALSE( QFileInfo::exists( images + QStringLiteral( "Full/2021_ Moon.jpg" ) ) );
+   EXPECT_FALSE( QFileInfo::exists( images + QStringLiteral( "Thumb/2021_ Moon.jpg" ) ) )
+      << "nothing links to the old thumb any more";
+
+   ASSERT_TRUE( list.removeImage( 0 ) );
+   EXPECT_FALSE( QFileInfo::exists( root + QLatin1Char( '/' ) + link ) );
+   EXPECT_TRUE( list.at( 0 ).missingImage );
+   const QByteArray content = bytesOf( xml );
+   EXPECT_TRUE( content.contains( "<AndroidBoxFrontThumbPath />" ) ) << "emptied, not removed";
+   EXPECT_TRUE( content.contains( "<BoxFrontImageDownloaded>false<" ) );
+}
+
+TEST_F( LaunchBoxLibrary, AGameWithTheSameTitleGetsANumberedFile )
+{
+   Gamelist list;
+   ASSERT_TRUE( list.load( systems().at( 0 ) ) );
+   GameFields values;
+   values.name = QStringLiteral( "2021: Moon" );
+   ASSERT_TRUE( list.setFields( { 1 }, values, gfName ) );
+   ASSERT_TRUE( list.setImage( 0, picture() ) );
+
+   ASSERT_TRUE( list.setImage( 1, picture() ) );
+
+   EXPECT_TRUE( list.at( 1 ).imagePath.endsWith( QStringLiteral( "/2021_ Moon-01.png" ) ) )
+      << list.at( 1 ).imagePath.toStdString();
+   EXPECT_FALSE( list.at( 0 ).missingImage );
+}
+
+TEST_F( LaunchBoxLibrary, ABatchKeepsAFileWhoseNameItReused )
+{
+   const QString full = QStringLiteral( "Images/Nintendo Game Boy/Box - Front - Full/2021_ Moon" );
+   QByteArray content = Cst_GameBoy;
+   content.replace( full.toUtf8() + ".jpg", full.toUtf8() + "-01.png" );
+   content.replace( "<Title>Gone</Title>", "<Title>2021: Moon</Title>" );
+   writeFile( xml, content );
+   writeFile( root + QLatin1Char( '/' ) + full + QStringLiteral( "-01.png" ), "old" );
+   const QString source = dir.filePath( QStringLiteral( "new.png" ) );
+   ASSERT_TRUE( picture().save( source ) );
+   Gamelist list;
+   ASSERT_TRUE( list.load( systems().at( 0 ) ) );
+
+   ASSERT_TRUE( list.copyMedia( { { 0, true, source }, { 1, true, source } } ) );
+
+   EXPECT_EQ( list.at( 1 ).imagePath, full + QStringLiteral( "-01.png" ) );
+   EXPECT_EQ( bytesOf( list.at( 1 ).physicalImagePath ), bytesOf( source ) )
+      << "game 0 gave the name up, game 1 took it";
+}
+
+TEST_F( LaunchBoxLibrary, AFailedSaveLeavesGameFilesAndDocumentAsTheyWere )
+{
+   const QString images = root + QStringLiteral( "/Images/Nintendo Game Boy/Box - Front - " );
+   writeFile( images + QStringLiteral( "Thumb/2021_ Moon.jpg" ), "thumb" );
+   Gamelist list;
+   ASSERT_TRUE( list.load( systems().at( 0 ) ) );
+   ASSERT_TRUE( list.save() );
+   ASSERT_TRUE( QFile::remove( xml ) );
+   ASSERT_TRUE( QDir().mkpath( xml ) );  // a file cannot be renamed over a folder
+
+   EXPECT_FALSE( list.setImage( 0, picture() ) );
    EXPECT_FALSE( list.removeImage( 0 ) );
    EXPECT_FALSE( list.removeGame( 0 ) );
    EXPECT_FALSE( list.addGames( { dir.filePath( QStringLiteral( "roms/gb/New.gb" ) ) } ) );
 
    EXPECT_EQ( list.count(), 2 );
-   EXPECT_EQ( list.at( 0 ).name, QStringLiteral( "2021: Moon" ) );
-   EXPECT_FALSE( list.at( 0 ).missingImage );
-   EXPECT_TRUE( QFileInfo::exists( list.at( 0 ).physicalImagePath ) );
-   EXPECT_TRUE( QFileInfo::exists( list.at( 0 ).physicalRomPath ) );
-   EXPECT_FALSE( QFileInfo::exists( dir.filePath( QStringLiteral( "roms/gb/Images" ) ) ) );
-   EXPECT_EQ( bytesOf( xml ), Cst_GameBoy );
-   EXPECT_EQ( QDir( launchBoxPlatformDir( root ) ).entryList( QDir::Files ).size(), 1 )
-      << "no session backup either";
+   EXPECT_TRUE( QFileInfo::exists( images + QStringLiteral( "Thumb/2021_ Moon.jpg" ) ) );
+   EXPECT_TRUE( QFileInfo::exists( images + QStringLiteral( "Full/2021_ Moon.jpg" ) ) );
+   EXPECT_FALSE( QFileInfo::exists( images + QStringLiteral( "Full/2021_ Moon.png" ) ) );
+   ASSERT_TRUE( QDir().rmdir( xml ) );
+   ASSERT_TRUE( list.save() );
+   EXPECT_EQ( QString::fromUtf8( bytesOf( xml ) ), QString::fromUtf8( Cst_GameBoy ) )
+      << "thumb link, flags, variants and date are back";
+}
+
+TEST_F( LaunchBoxLibrary, RemovingAGameTakesItsVariantRowsAndEveryPicture )
+{
+   const QString logo =
+      QStringLiteral( "Images/Nintendo Game Boy/Clear Logo - Full/2021_ Moon.png" );
+   const QString shared = QStringLiteral( "Images/Nintendo Game Boy/Fanart/Shared.png" );
+   QByteArray content = Cst_GameBoy;
+   content.replace( "    <Title>2021: Moon</Title>\n",
+                    "    <Title>2021: Moon</Title>\n    <AndroidClearLogoFullPath>" +
+                       logo.toUtf8() + "</AndroidClearLogoFullPath>\n    <AndroidBackgroundPath>" +
+                       shared.toUtf8() + "</AndroidBackgroundPath>\n" );
+   content.replace( "    <Title>Gone</Title>\n",
+                    "    <Title>Gone</Title>\n    <AndroidBackgroundPath>" + shared.toUtf8() +
+                       "</AndroidBackgroundPath>\n" );
+   writeFile( xml, content );
+   writeFile( root + QLatin1Char( '/' ) + logo, "logo" );
+   writeFile( root + QLatin1Char( '/' ) + shared, "shared" );
+   Gamelist list;
+   ASSERT_TRUE( list.load( systems().at( 0 ) ) );
+   const QString cover = list.at( 0 ).physicalImagePath;
+
+   ASSERT_TRUE( list.removeGame( 0 ) );
+
+   EXPECT_FALSE( bytesOf( xml ).contains( "AdditionalApplication" ) );
+   EXPECT_FALSE( QFileInfo::exists( cover ) );
+   EXPECT_FALSE( QFileInfo::exists( root + QLatin1Char( '/' ) + logo ) );
+   EXPECT_TRUE( QFileInfo::exists( root + QLatin1Char( '/' ) + shared ) )
+      << "the other game still shows it";
+   EXPECT_FALSE( QFileInfo::exists( dir.filePath( QStringLiteral( "roms/gb/Moon (U).gb" ) ) ) );
+   EXPECT_TRUE( QFileInfo::exists( dir.filePath( QStringLiteral( "roms/gb/Moon (E).gb" ) ) ) )
+      << "a variant's ROM is not the game's own and stays";
 }
 
 TEST_F( LaunchBoxLibrary, SyncAndSharingSayTheyCannotDoItYet )
@@ -276,6 +431,12 @@ TEST( MapDevicePath, ReplacesOnlyAWholeLeadingFolder )
               QStringLiteral( "D:/roms/gb/x.gb" ) );
    EXPECT_EQ( mapDevicePath( map, QStringLiteral( "/storage/AB/x.gb" ) ),
               QStringLiteral( "/storage/AB/x.gb" ) );
+}
+
+TEST( LaunchBoxFileName, ReplacesWhatAFileNameCannotHoldAndTheApostrophe )
+{
+   EXPECT_EQ( launchBoxFileName( QStringLiteral( "A: B's \"C\" / D?" ) ),
+              QStringLiteral( "A_ B_s _C_ _ D_" ) );
 }
 
 TEST( CommonFolder, IsTheDeepestSharedOne )

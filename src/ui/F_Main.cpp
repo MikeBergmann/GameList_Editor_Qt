@@ -655,7 +655,7 @@ void Frm_Editor::bindGamelist( Gamelist* aGamelist )
    QString title = QStringLiteral( "GameList Editor Qt" );
    switch ( aGamelist ? aGamelist->system().layout : SystemLayout::Legacy ) {
       case SystemLayout::Esde: title += QStringLiteral( " - ES-DE" ); break;
-      case SystemLayout::LaunchBox: title += QStringLiteral( " - LaunchBox (view only)" ); break;
+      case SystemLayout::LaunchBox: title += QStringLiteral( " - LaunchBox" ); break;
       case SystemLayout::Legacy: break;
    }
    setWindowTitle( title );

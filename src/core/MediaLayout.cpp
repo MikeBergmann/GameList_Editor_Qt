@@ -1,5 +1,6 @@
 #include "MediaLayout.h"
 
+#include "LaunchBoxLibrary.h"
 #include "PathUtil.h"
 #include "Resources.h"
 
@@ -81,7 +82,7 @@ bool fileMissing( const QString& aPath )
    return aPath.isEmpty() || !QFileInfo::exists( aPath );
 }
 
-// Legacy and LaunchBox: the gamelist holds the link.
+// Legacy: <image> and <video> hold the link.
 class LinkedMedia : public MediaLayout
 {
 public:
@@ -138,6 +139,38 @@ private:
    QString FBaseDir;
    Style FImage;
    Style FVideo;
+};
+
+// LaunchBox: links like legacy, but a fixed folder per platform and files named by title.
+class LaunchBoxMedia : public LinkedMedia
+{
+public:
+   explicit LaunchBoxMedia( const SystemEntry& aSystem )
+      : LinkedMedia( aSystem.mediaDir ), FPlatform( aSystem.folderName )
+   {}
+
+   void learnStyle( const Game& ) override {}
+
+   QString folder( bool aIsImage ) const override
+   {
+      return ( aIsImage ? QStringLiteral( "Images/%1/Box - Front - Full/" )
+                        : QStringLiteral( "Videos/%1/" ) )
+         .arg( FPlatform );
+   }
+
+   QString newLink( const Game& aGame, bool aIsImage, const QString& aSuffix,
+                    int aAttempt ) const override
+   {
+      const QString name =
+         launchBoxFileName( aGame.name.isEmpty() ? aGame.romNameWoExt() : aGame.name );
+      const QString number =
+         aAttempt == 0 ? QString()
+                       : QStringLiteral( "-%1" ).arg( aAttempt, 2, 10, QLatin1Char( '0' ) );
+      return folder( aIsImage ) + name + number + aSuffix;
+   }
+
+private:
+   QString FPlatform;
 };
 
 // ES-DE: <media>/<type>/<ROM path without extension>.<ext>, whatever the gamelist says.
@@ -242,7 +275,7 @@ std::unique_ptr<MediaLayout> makeMediaLayout( const SystemEntry& aSystem, const 
 {
    switch ( aSystem.layout ) {
       case SystemLayout::Esde: return std::make_unique<NamedMedia>( aSystem.mediaDir, aFoldsCase );
-      case SystemLayout::LaunchBox: return std::make_unique<LinkedMedia>( aSystem.mediaDir );
+      case SystemLayout::LaunchBox: return std::make_unique<LaunchBoxMedia>( aSystem );
       case SystemLayout::Legacy: break;
    }
    return std::make_unique<LinkedMedia>( aRomDir );

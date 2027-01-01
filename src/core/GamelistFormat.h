@@ -31,12 +31,21 @@ struct GamelistFormat
       int GameFields::*value;
    };
 
+   // The elements for one picture or video. Only link is set where the others do not exist.
+   struct MediaTag
+   {
+      QLatin1StringView link;
+      QLatin1StringView thumb = {};
+      QLatin1StringView downloaded = {};
+      QLatin1StringView missing = {};
+   };
+
    QLatin1StringView root;
    QLatin1StringView game;
    QLatin1StringView path;
    QLatin1StringView name;
-   QLatin1StringView image;
-   QLatin1StringView video;
+   MediaTag image;
+   MediaTag video;
    int indent;
 
    // Written in this order, so it is also the order of elements a game did not have yet.

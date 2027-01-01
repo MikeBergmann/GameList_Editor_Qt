@@ -219,7 +219,7 @@ QVector<MediaLink> unlinkedMedia( const Gamelist& aList )
       QStringList seen;
       for ( const QString& link : kind.folders ) {
          // An empty folder (a link with no '/') would be QDir(""): the working directory.
-         const QString path = physicalPath( aList.romDir(), link );
+         const QString path = physicalPath( aList.mediaBaseDir(), link );
          if ( path.isEmpty() || seen.contains( path ) )
             continue;
          seen << path;

@@ -2,6 +2,7 @@
 
 #include "Systems.h"
 
+#include <QByteArray>
 #include <QString>
 #include <QStringList>
 
@@ -22,6 +23,15 @@ std::optional<QString> launchBoxPlatformName( const QString& aFile );
 
 // Where a path from the device is on this machine; the same path when aMap does not cover it.
 QString mapDevicePath( const PathMap& aMap, const QString& aPath );
+
+// The other way: what a file here is called on the device.
+QString toDevicePath( const PathMap& aMap, const QString& aPath );
+
+// aTitle as LaunchBox uses it for a media file name.
+QString launchBoxFileName( const QString& aTitle );
+
+// Qt's XML (2 spaces) in the exact form LaunchBox writes, so an edit changes only its lines.
+QByteArray launchBoxXml( const QByteArray& aXml );
 
 // The deepest folder that holds every one of aFiles. Empty for none.
 QString commonFolder( const QStringList& aFiles );
