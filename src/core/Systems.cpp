@@ -1,5 +1,6 @@
 #include "Systems.h"
 
+#include "LaunchBoxLibrary.h"
 #include "PathUtil.h"
 
 #include <QDir>
@@ -11,6 +12,7 @@
 #include <QStringList>
 
 #include <algorithm>
+#include <optional>
 
 namespace {
 
@@ -68,7 +70,7 @@ QString esdeMediaRoot( const QString& aAppData )
 // An ES-DE app-data folder keeps its gamelists apart from the ROMs.
 struct RootLayout
 {
-   bool esde = false;
+   SystemLayout kind = SystemLayout::Legacy;
    QDir lists;
    QString romRoot;
    QString mediaRoot;
@@ -78,12 +80,17 @@ RootLayout rootLayout( const QString& aRootPath )
 {
    const QDir root( aRootPath );
    RootLayout layout;
-   layout.esde = root.exists( QStringLiteral( "settings/es_settings.xml" ) ) &&
-                 root.exists( QStringLiteral( "gamelists" ) );
-   layout.lists = QDir( layout.esde ? root.filePath( QStringLiteral( "gamelists" ) ) : aRootPath );
-   if ( layout.esde ) {
+   layout.lists = root;
+   if ( root.exists( QStringLiteral( "settings/es_settings.xml" ) ) &&
+        root.exists( QStringLiteral( "gamelists" ) ) ) {
+      layout.kind = SystemLayout::Esde;
+      layout.lists = QDir( root.filePath( QStringLiteral( "gamelists" ) ) );
       layout.romRoot = esdeRomRoot( aRootPath );
       layout.mediaRoot = esdeMediaRoot( aRootPath );
+   } else if ( isLaunchBoxLibrary( aRootPath ) ) {
+      layout.kind = SystemLayout::LaunchBox;
+      layout.lists = QDir( launchBoxPlatformDir( aRootPath ) );
+      layout.mediaRoot = root.absolutePath();
    }
    return layout;
 }
@@ -91,9 +98,43 @@ RootLayout rootLayout( const QString& aRootPath )
 SystemEntry entryIn( const RootLayout& aLayout, const QString& aFolder,
                      const QString& aGamelistPath )
 {
+   const bool esde = aLayout.kind == SystemLayout::Esde;
    return { aFolder, systemKindFromFolder( aFolder ), aGamelistPath,
-            aLayout.esde ? aLayout.romRoot + QLatin1Char( '/' ) + aFolder : QString(),
-            aLayout.esde ? aLayout.mediaRoot + QLatin1Char( '/' ) + aFolder : QString() };
+            esde ? aLayout.romRoot + QLatin1Char( '/' ) + aFolder : QString(),
+            esde ? aLayout.mediaRoot + QLatin1Char( '/' ) + aFolder : QString() };
+}
+
+// Named after the file: a platform name may hold a slash ("TI 99/4A").
+SystemEntry launchBoxEntry( const RootLayout& aLayout, const QString& aFileBase,
+                            const QString& aPlatform )
+{
+   SystemEntry entry( aFileBase, systemKindFromLaunchBox( aPlatform ),
+                      aLayout.lists.filePath( aFileBase + QLatin1String( ".xml" ) ), {},
+                      aLayout.mediaRoot );
+   entry.layout = SystemLayout::LaunchBox;
+   return entry;
+}
+
+QVector<SystemEntry> scanLaunchBox( const RootLayout& aLayout )
+{
+   QVector<SystemEntry> systems;
+   for ( const QFileInfo& file :
+         aLayout.lists.entryInfoList( { QStringLiteral( "*.xml" ) }, QDir::Files, QDir::Name ) ) {
+      const std::optional<QString> platform = launchBoxPlatformName( file.filePath() );
+      if ( !platform )
+         continue;
+      const SystemEntry entry = launchBoxEntry( aLayout, file.completeBaseName(), *platform );
+      // Installed apps, by package name: there is no ROM to manage.
+      if ( entry.kind != skAndroid && entry.kind != skWindows )
+         systems.append( entry );
+   }
+   return systems;
+}
+
+QString pathMapKey( const QString& aRoot )
+{
+   // A slash would start a group.
+   return QDir( aRoot ).absolutePath().replace( QLatin1Char( '/' ), QLatin1Char( '|' ) );
 }
 
 }  // namespace
@@ -102,6 +143,8 @@ QVector<SystemEntry> scanSystems( const QString& aRootPath )
 {
    QVector<SystemEntry> systems;
    const RootLayout layout = rootLayout( aRootPath );
+   if ( layout.kind == SystemLayout::LaunchBox )
+      return scanLaunchBox( layout );
 
    // Folders by attribute, not by a '*.*' name filter, which needs a literal dot and
    // so would miss folder names like "snes". Hidden folders are left out.
@@ -126,6 +169,8 @@ SystemEntry systemAt( const QString& aRootPath, const QString& aFolderName )
    if ( !isSafeFolderName( aFolderName ) )
       return {};
    const RootLayout layout = rootLayout( aRootPath );
+   if ( layout.kind == SystemLayout::LaunchBox )
+      return launchBoxEntry( layout, aFolderName, aFolderName );
    const QString folder = resolvePath( layout.lists.filePath( aFolderName ) );
    return entryIn( layout, aFolderName, folder + QLatin1Char( '/' ) + Cst_GameListFileName );
 }
@@ -162,6 +207,38 @@ void applySystemMap( QVector<SystemEntry>& aSystems )
    for ( SystemEntry& system : aSystems )
       if ( system.kind == skOther && settings.contains( system.folderName ) )
          system.kind = systemKindFromFolder( settings.value( system.folderName ).toString() );
+   settings.endGroup();
+
+   settings.beginGroup( Cst_IniLaunchBoxPaths );
+   for ( SystemEntry& system : aSystems ) {
+      if ( system.layout != SystemLayout::LaunchBox )
+         continue;
+      const QStringList map = settings.value( pathMapKey( system.mediaDir ) ).toStringList();
+      system.romMap = { map.value( 0 ), map.value( 1 ) };
+   }
+}
+
+bool kindIsKnown( const SystemEntry& aSystem )
+{
+   return ( aSystem.layout == SystemLayout::LaunchBox
+               ? systemKindFromLaunchBox( aSystem.folderName )
+               : systemKindFromFolder( aSystem.folderName ) ) != skOther;
+}
+
+void setPathMapping( const QString& aRoot, const PathMap& aMap )
+{
+   const auto plain = []( QString aPath ) {
+      while ( aPath.endsWith( QLatin1Char( '/' ) ) )
+         aPath.chop( 1 );
+      return aPath;
+   };
+   QSettings settings;
+   settings.beginGroup( Cst_IniLaunchBoxPaths );
+   if ( aMap.device.isEmpty() )
+      settings.remove( pathMapKey( aRoot ) );
+   else
+      settings.setValue( pathMapKey( aRoot ),
+                         QStringList{ plain( aMap.device ), plain( aMap.local ) } );
 }
 
 void setSystemMapping( const QString& aFolderName, SystemKind aKind )
@@ -194,7 +271,7 @@ QVector<SystemKindChoice> systemKindChoices()
 QString systemDisplayName( const SystemEntry& aSystem, bool aGenesis )
 {
    // skOther is every folder no table knows, so its own name is all there is.
-   if ( aSystem.kind == skOther )
+   if ( aSystem.kind == skOther || aSystem.layout == SystemLayout::LaunchBox )
       return aSystem.folderName;
 
    const SystemInfo& info = systemInfo( aSystem.kind );

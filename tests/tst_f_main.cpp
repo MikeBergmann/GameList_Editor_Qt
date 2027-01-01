@@ -131,6 +131,28 @@ TEST( MainWindow, TheFilterComboOffersEveryCategoryOnceWithAName )
               QStringLiteral( "Orphan" ) );
 }
 
+TEST( MainWindow, TheKidGameFilterLeavesForLaunchBoxAndComesBack )
+{
+   Fixture fixture;
+   writeFile( fixture.path( "LaunchBox/Data/Platforms/Nintendo Game Boy.xml" ),
+              "<LaunchBox><Platform><Name>Nintendo Game Boy</Name></Platform><Game><Title>A</Title>"
+              "<ApplicationPath>/x/a.gb</ApplicationPath></Game></LaunchBox>" );
+   Frm_Editor editor;
+   QComboBox* filter = editor.findChild<QComboBox*>( QStringLiteral( "Cbx_Filter" ) );
+   const int kidGame = static_cast<int>( FilterCategory::KidGame );
+   editor.openRootFolder( fixture.dir.path() );
+   select( filter, FilterCategory::KidGame );
+
+   editor.openRootFolder( fixture.path( "LaunchBox" ) );
+   EXPECT_EQ( filter->findData( kidGame ), -1 );
+   EXPECT_EQ( filter->currentIndex(), 0 );
+   EXPECT_EQ( shown( editor ), QStringList( QStringLiteral( "A" ) ) );
+
+   editor.openRootFolder( fixture.dir.path() );
+   EXPECT_EQ( filter->findData( kidGame ), kidGame );
+   EXPECT_EQ( filter->count(), static_cast<int>( FilterCategory::Count ) );
+}
+
 TEST( MainWindow, TheFourListWidgetsDriveTheFilter )
 {
    Fixture fixture;

@@ -348,6 +348,35 @@ TEST( ActionsController, LinkingAndRenamingDoNothingUnderEsde )
    EXPECT_TRUE( actions.find( ActionsController::DeleteOrphans ) );
 }
 
+TEST( GamesController, LaunchBoxHasNoKidGameFilterOrField )
+{
+   Fixture fixture;
+   writeFile( fixture.path( "LaunchBox/Data/Platforms/Nintendo Game Boy.xml" ),
+              "<LaunchBox><Platform><Name>Nintendo Game Boy</Name></Platform><Game><Title>A</Title>"
+              "<ApplicationPath>/x/a.gb</ApplicationPath><Favorite>true</Favorite></Game>"
+              "</LaunchBox>" );
+   LibraryController library;
+   GamesController games( &library );
+   GameEditController edit( &library, &games );
+   ASSERT_TRUE( games.categoryNames().contains( QStringLiteral( "Kid Game" ) ) );
+   games.setCategory( static_cast<int>( FilterCategory::KidGame ) );
+
+   ASSERT_TRUE( library.openRoot( fixture.path( "LaunchBox" ) ) );
+   ASSERT_TRUE( library.selectSystem( 0 ) );
+
+   EXPECT_FALSE( games.categoryNames().contains( QStringLiteral( "Kid Game" ) ) );
+   EXPECT_EQ( games.category(), static_cast<int>( FilterCategory::All ) );
+   EXPECT_FALSE( edit.hasKidGame() );
+
+   games.setCategoryRow( static_cast<int>( games.categoryNames().indexOf( "Favorite" ) ) );
+   EXPECT_EQ( games.category(), static_cast<int>( FilterCategory::Favorite ) )
+      << "the rows after the missing one still mean their own category";
+
+   ActionsController actions( &library );
+   EXPECT_FALSE( actions.find( ActionsController::RenameMedia ) );
+   EXPECT_TRUE( actions.error().contains( QStringLiteral( "title" ) ) );
+}
+
 TEST( GamesController, FiltersAndCountsLikeTheDesktopList )
 {
    MobileFixture fixture;
@@ -1076,6 +1105,38 @@ TEST( ScrapeController, LaunchBoxFillsTheFieldsFromTheLocalDump )
    EXPECT_EQ( scrape.values().value( QStringLiteral( "developer" ) ).toString(),
               QStringLiteral( "Sega" ) );
    EXPECT_FALSE( scrape.hasVideo() );
+}
+
+TEST( ScrapeController, LaunchBoxStoresItsDatabaseIdOnlyInALaunchBoxLibrary )
+{
+   LaunchBoxFixture fixture;
+   fixture.cacheDump();
+   const QString xml =
+      fixture.path( "LaunchBox/Data/Platforms/Super Nintendo Entertainment System.xml" );
+   const QString rom = fixture.path( "snes/Sonic.zip" );
+   writeFile( xml,
+              "<LaunchBox><Platform><Name>Super Nintendo Entertainment System</Name></Platform>"
+              "<Game><Title>Sonic the Hedgehog</Title><ApplicationPath>" +
+                 rom.toUtf8() + "</ApplicationPath></Game></LaunchBox>" );
+   ScrapeController scrape( &fixture.library, &fixture.games, nullptr, fixture.dump.path() );
+   scrape.setSource( ScrapeController::LaunchBox );
+
+   const auto scrapeAndSave = [&] {
+      fixture.games.select( 0 );
+      scrape.scrape();
+      waitFor( [&] { return !scrape.isBusy(); } );
+      ASSERT_TRUE( scrape.hasResult() ) << scrape.error().toStdString();
+      scrape.save();
+      waitFor( [&] { return !scrape.isBusy(); } );
+      ASSERT_TRUE( scrape.error().isEmpty() ) << scrape.error().toStdString();
+   };
+   scrapeAndSave();
+   EXPECT_TRUE( fixture.library.gamelist()->at( 0 ).databaseId.isEmpty() );
+
+   ASSERT_TRUE( fixture.library.openRoot( fixture.path( "LaunchBox" ) ) );
+   ASSERT_TRUE( fixture.library.selectSystem( 0 ) );
+   scrapeAndSave();
+   EXPECT_EQ( fixture.library.gamelist()->at( 0 ).databaseId, QStringLiteral( "1" ) );
 }
 
 TEST( ScrapeController, LaunchBoxNeedsTheDumpAndAPlatform )

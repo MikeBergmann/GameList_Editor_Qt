@@ -84,6 +84,9 @@ Result<SystemSnapshot> SystemSnapshot::fromJson( const QByteArray& aJson )
 Result<SystemSnapshot> buildSnapshot( const SystemEntry& aSystem, bool aHashRoms,
                                       const std::function<bool()>& aKeepGoing )
 {
+   if ( aSystem.layout == SystemLayout::LaunchBox )
+      return Error{ QStringLiteral( "Sharing a LaunchBox library is not supported yet." ) };
+
    Gamelist list;
    if ( const Result<> loaded = list.load( aSystem, true ); !loaded )
       return loaded;

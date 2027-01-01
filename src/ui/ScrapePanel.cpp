@@ -370,6 +370,7 @@ GameFields ScrapePanel::fields() const
    f.releaseDate = Edt_ScrapeDate->text();
    f.description = Mmo_ScrapeDescription->toPlainText();
    f.region = Edt_ScrapeRegion->text();
+   f.databaseId = FLastInfo.databaseId;
    return f;
 }
 

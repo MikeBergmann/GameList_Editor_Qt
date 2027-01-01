@@ -175,11 +175,13 @@ bool ActionsController::find( int aAction, double aValue )
    }
    FAction = static_cast<Action>( aAction );
 
-   if ( ( FAction == LinkMedia || FAction == RenameMedia ) && list->conventionalMedia() ) {
-      clearItems();
-      fail(
-         QStringLiteral( "ES-DE finds media by the ROM's name, so there is nothing to do here." ) );
-      return false;
+   if ( FAction == LinkMedia || FAction == RenameMedia ) {
+      const QString notice = mediaActionNotice( *list, FAction == RenameMedia );
+      if ( !notice.isEmpty() ) {
+         clearItems();
+         fail( notice );
+         return false;
+      }
    }
 
    const QString removeNote =

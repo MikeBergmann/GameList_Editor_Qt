@@ -186,6 +186,8 @@ extern const char* const Cst_LangNameStr[lnCount];
 // unrecognised folder is just a system this build does not know about.
 SystemKind systemKindFromFolder( const QString& aFolderName );
 SystemKind systemKindFromIndex( int aValue );
+// By LaunchBox platform name. Where several kinds share one, the most general.
+SystemKind systemKindFromLaunchBox( const QString& aPlatform );
 CountryName countryFromShortName( const QString& aShortName );
 LangName langFromIndex( int aNumber );
 
@@ -261,6 +263,7 @@ inline constexpr QLatin1StringView Cst_IniSplitMain{ "SplitMain" };
 // Folder name -> known system's folder name ("amiga500" = "amiga"), for
 // folders the tables do not recognise.
 inline constexpr QLatin1StringView Cst_IniSystemMap{ "SystemMap" };
+inline constexpr QLatin1StringView Cst_IniLaunchBoxPaths{ "LaunchBoxPaths" };
 // Validators of the cached LaunchBox dump, sent back as If-None-Match / If-Modified-Since.
 inline constexpr QLatin1StringView Cst_IniLaunchBoxETag{ "LaunchBoxETag" };
 inline constexpr QLatin1StringView Cst_IniLaunchBoxModified{ "LaunchBoxModified" };

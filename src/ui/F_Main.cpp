@@ -575,7 +575,8 @@ void Frm_Editor::openRootFolder( const QString& aRootPath )
          this, QStringLiteral( "Information" ),
          QStringLiteral( "Oops !! It looks like you selected the wrong folder !\n"
                          "Please select the root folder where your systems folders are stored,\n"
-                         "or the ES-DE folder (the one with gamelists and settings)." ) );
+                         "the ES-DE folder (the one with gamelists and settings),\n"
+                         "or the LaunchBox for Android folder (the one with Data and Images)." ) );
       return;
    }
 
@@ -650,10 +651,34 @@ void Frm_Editor::bindGamelist( Gamelist* aGamelist )
    FModel->setGamelist( aGamelist );
    FEditPanel->setGamelist( aGamelist );
    FScrapePanel->setGamelist( aGamelist );
+   if ( aGamelist )
+      offerFilters( *aGamelist );
 
-   setWindowTitle( aGamelist && aGamelist->conventionalMedia()
-                      ? QStringLiteral( "GameList Editor Qt - ES-DE" )
-                      : QStringLiteral( "GameList Editor Qt" ) );
+   QString title = QStringLiteral( "GameList Editor Qt" );
+   switch ( aGamelist ? aGamelist->system().layout : SystemLayout::Legacy ) {
+      case SystemLayout::Esde: title += QStringLiteral( " - ES-DE" ); break;
+      case SystemLayout::LaunchBox: title += QStringLiteral( " - LaunchBox" ); break;
+      case SystemLayout::Legacy: break;
+   }
+   setWindowTitle( title );
+}
+
+void Frm_Editor::offerFilters( const Gamelist& aGamelist )
+{
+   for ( int category = 0; category < static_cast<int>( FilterCategory::Count ); ++category ) {
+      const int item = Cbx_Filter->findData( category );
+      const bool offered = filterOffered( aGamelist, static_cast<FilterCategory>( category ) );
+      if ( offered && item < 0 ) {
+         Cbx_Filter->insertItem( category,
+                                 QLatin1String(
+                                    filterCategoryName( static_cast<FilterCategory>( category ) ) ),
+                                 category );
+      } else if ( !offered && item >= 0 ) {
+         if ( item == Cbx_Filter->currentIndex() )
+            Cbx_Filter->setCurrentIndex( 0 );
+         Cbx_Filter->removeItem( item );
+      }
+   }
 }
 
 void Frm_Editor::runAction( SystemAction aAction )

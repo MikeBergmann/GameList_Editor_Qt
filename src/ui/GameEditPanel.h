@@ -11,6 +11,7 @@
 
 class Gamelist;
 class QComboBox;
+class QFormLayout;
 class QLabel;
 class QHideEvent;
 class QLineEdit;
@@ -116,6 +117,7 @@ private:
    QLineEdit* Edt_Developer = nullptr;
    QLineEdit* Edt_Publisher = nullptr;
    QPlainTextEdit* Mmo_Description = nullptr;
+   QFormLayout* FFieldRows = nullptr;
    QComboBox* Cbx_KidGame = nullptr;
    QComboBox* Cbx_Hidden = nullptr;
    QComboBox* Cbx_Favorite = nullptr;

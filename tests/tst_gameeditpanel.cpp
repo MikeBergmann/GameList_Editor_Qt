@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 
 #include <QApplication>
+#include <QComboBox>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPlainTextEdit>
@@ -52,6 +53,27 @@ TEST( GameEditPanel, LoadsTheSelectedGameAndIsNotDirtyForIt )
    // Loading is not editing.
    EXPECT_FALSE( panel.panel.isDirty() );
    EXPECT_FALSE( panel.button( "Btn_SaveChanges" )->isEnabled() );
+}
+
+TEST( GameEditPanel, KidGameIsHiddenWhereTheLayoutHasNone )
+{
+   Panel panel;
+   const QComboBox* kidGame = panel.panel.findChild<QComboBox*>( QStringLiteral( "Cbx_KidGame" ) );
+   EXPECT_FALSE( kidGame->isHidden() );
+
+   SystemEntry system;
+   system.layout = SystemLayout::LaunchBox;
+   system.folderName = QStringLiteral( "Nintendo Game Boy" );
+   system.mediaDir = panel.fixture.path( "LaunchBox" );
+   system.gamelistPath = panel.fixture.path( "LaunchBox/Data/Platforms/Nintendo Game Boy.xml" );
+   writeFile( system.gamelistPath, "<LaunchBox><Game><Title>A</Title></Game></LaunchBox>" );
+   Gamelist launchBox;
+   ASSERT_TRUE( launchBox.load( system ) );
+   panel.panel.setGamelist( &launchBox );
+   EXPECT_TRUE( kidGame->isHidden() );
+
+   panel.panel.setGamelist( &panel.list );
+   EXPECT_FALSE( kidGame->isHidden() );
 }
 
 TEST( GameEditPanel, TypingMakesItDirtyAndSavingClearsIt )

@@ -67,6 +67,8 @@ private:
    int findSystemItem( const std::function<bool( const SystemEntry& )>& aMatch ) const;
    // nullptr: nothing loaded.
    void bindGamelist( Gamelist* aGamelist );
+   // Takes the filters out of the combo that aGamelist's layout has no field for.
+   void offerFilters( const Gamelist& aGamelist );
    void runAction( SystemAction aAction );
    // After games were added or removed: indices shifted, so views start over.
    void resetViews();

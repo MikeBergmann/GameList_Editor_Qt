@@ -90,6 +90,7 @@ GameFields gameFields( const Game& aGame )
    fields.releaseDate = aGame.releaseDate;
    fields.description = aGame.description;
    fields.region = aGame.region;
+   fields.databaseId = aGame.databaseId;
    fields.kidGame = aGame.kidGame;
    fields.hidden = aGame.hidden;
    fields.favorite = aGame.favorite;
@@ -115,6 +116,8 @@ GameFieldSet changedFields( const Game& aGame, const GameFields& aValues )
    differs( gfReleaseDate, aGame.releaseDate, aValues.releaseDate );
    differs( gfDescription, aGame.description, aValues.description );
    differs( gfRegion, aGame.region, aValues.region );
+   if ( !aValues.databaseId.isEmpty() )
+      differs( gfDatabaseId, aGame.databaseId, aValues.databaseId );
 
    // A combo at -1 is no answer at all, not "No" - it is what the editor shows
    // while several games are selected, and it must not write a 0 over a 1.
@@ -146,6 +149,7 @@ GameFieldSet filledFields( const GameFields& aValues )
    filled( gfReleaseDate, aValues.releaseDate );
    filled( gfDescription, aValues.description );
    filled( gfRegion, aValues.region );
+   filled( gfDatabaseId, aValues.databaseId );
 
    if ( aValues.kidGame >= 0 )
       which |= gfKidGame;

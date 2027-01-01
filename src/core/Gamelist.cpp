@@ -1,5 +1,6 @@
 #include "Gamelist.h"
 
+#include "LaunchBoxLibrary.h"
 #include "PathUtil.h"
 #include "RomFiles.h"
 
@@ -13,12 +14,28 @@
 #include <QHash>
 #include <QSaveFile>
 #include <QSet>
+#include <QUuid>
 
 namespace {
 
 // ES-DE writes <alternativeEmulator> beside <gameList>, and XML allows one root: the file
 // is parsed under this wrapper, which load() then takes out again.
 constexpr QLatin1StringView Cst_Wrapper{ "gle-root" };
+
+constexpr QLatin1StringView Cst_LaunchBoxId{ "ID" };
+constexpr QLatin1StringView Cst_LaunchBoxVariant{ "AdditionalApplication" };
+constexpr QLatin1StringView Cst_LaunchBoxGameId{ "GameID" };
+constexpr QLatin1StringView Cst_LaunchBoxPlatform{ "Platform" };
+constexpr QLatin1StringView Cst_LaunchBoxAdded{ "DateAdded" };
+constexpr QLatin1StringView Cst_LaunchBoxModified{ "DateModified" };
+
+QString launchBoxNow()
+{
+   const QDateTime now = QDateTime::currentDateTime();
+   QString text = now.toOffsetFromUtc( now.offsetFromUtc() ).toString( Qt::ISODateWithMs );
+   // LaunchBox always writes a numeric offset. Qt 6.4 has no format for one ("ttt" is newer).
+   return text.replace( QLatin1Char( 'Z' ), QLatin1String( "+00:00" ) );
+}
 
 // A session backup is "<gamelist>.<stamp>.bak"; the search glob is made from the same stamp.
 const QString Cst_BackupStamp = QStringLiteral( ".yyyyMMdd-HHmmss" );
@@ -94,9 +111,13 @@ Result<> Gamelist::load( const SystemEntry& aSystem, bool aAllowEmpty )
 
    // save() writes UTF-8, whatever encoding the file declared.
    if ( QDomNode declaration = FDocument.firstChild(); declaration.isProcessingInstruction() )
-      declaration.toProcessingInstruction().setData( QStringLiteral( "version=\"1.0\"" ) );
+      declaration.toProcessingInstruction().setData(
+         launchBox() ? QStringLiteral( "version=\"1.0\" standalone=\"yes\"" )
+                     : QStringLiteral( "version=\"1.0\"" ) );
 
-   FRomDir = romDirOf( aSystem );
+   FRomDir = launchBox() ? launchBoxRomDir() : romDirOf( aSystem );
+   const QHash<QString, QStringList> variants =
+      launchBox() ? launchBoxVariants() : QHash<QString, QStringList>();
    FFoldsCase = volumeFoldsCase( aSystem.gamelistPath );
    FMedia = makeMediaLayout( aSystem, FRomDir, FFoldsCase );
    FMedia->scan();
@@ -107,7 +128,9 @@ Result<> Gamelist::load( const SystemEntry& aSystem, bool aAllowEmpty )
       if ( !node.hasChildNodes() )
          continue;
 
-      const Game game = gameFromNode( node );
+      Game game = gameFromNode( node );
+      game.variantRoms = variants.value( childText( node, Cst_LaunchBoxId ) );
+      game.variantRoms.removeAll( game.physicalRomPath );
       FMedia->learnStyle( game );
       FEntries.append( { game, node } );
    }
@@ -120,12 +143,46 @@ Result<> Gamelist::load( const SystemEntry& aSystem, bool aAllowEmpty )
    return {};
 }
 
+QString Gamelist::romFile( const QString& aLink ) const
+{
+   if ( !launchBox() )
+      return physicalPath( FRomDir, aLink );
+
+   // Windows does not take "/storage/..." for an absolute path.
+   const QString path = mapDevicePath( FSystem.romMap, aLink );
+   return path.startsWith( QLatin1Char( '/' ) ) ? resolvePath( QDir::cleanPath( path ) )
+                                                : physicalPath( FSystem.mediaDir, path );
+}
+
+QString Gamelist::launchBoxRomDir() const
+{
+   // Limitation: ROMs on two cards share only /storage. Upgrade: a ROM folder per game.
+   QStringList roms;
+   for ( QDomElement node = FGameList.firstChildElement( format().game ); !node.isNull();
+         node = node.nextSiblingElement( format().game ) ) {
+      if ( const QString path = childText( node, format().path ); !path.isEmpty() )
+         roms << mapDevicePath( FSystem.romMap, path );
+   }
+   return roms.isEmpty() ? romDirOf( FSystem ) : commonFolder( roms );
+}
+
+QHash<QString, QStringList> Gamelist::launchBoxVariants() const
+{
+   QHash<QString, QStringList> variants;
+   for ( QDomElement node = FGameList.firstChildElement( Cst_LaunchBoxVariant ); !node.isNull();
+         node = node.nextSiblingElement( Cst_LaunchBoxVariant ) ) {
+      if ( const QString rom = romFile( childText( node, format().path ) ); !rom.isEmpty() )
+         variants[childText( node, Cst_LaunchBoxGameId )] << rom;
+   }
+   return variants;
+}
+
 Game Gamelist::gameFromNode( const QDomElement& aNode ) const
 {
    Game game;
    game.romPath = childText( aNode, format().path );
-   game.imagePath = childText( aNode, format().image );
-   game.videoPath = childText( aNode, format().video );
+   game.imagePath = childText( aNode, format().image.link );
+   game.videoPath = childText( aNode, format().video.link );
    for ( const GamelistFormat::TextTag& text : format().texts ) {
       const QString value = childText( aNode, text.tag );
       game.*text.stored = text.toDisplay ? text.toDisplay( value ) : value;
@@ -133,7 +190,7 @@ Game Gamelist::gameFromNode( const QDomElement& aNode ) const
    for ( const GamelistFormat::FlagTag& flag : format().flags )
       game.*flag.stored = gamelistFlag( childText( aNode, flag.tag ) );
 
-   game.physicalRomPath = physicalPath( FRomDir, game.romPath );
+   game.physicalRomPath = romFile( game.romPath );
    game.isOrphan = fileMissing( game.physicalRomPath );
    FMedia->resolve( game );
    return game;
@@ -177,9 +234,17 @@ Result<int> Gamelist::addGames( const QStringList& aRomPaths )
       seen.insert( key );
 
       QDomElement node = FDocument.createElement( format().game );
-      FGameList.appendChild( node );
-      setChildText( node, format().path, QStringLiteral( "./" ) + relative );
+      // LaunchBox keeps the games together, ahead of their variants.
+      if ( const QDomElement last = FGameList.lastChildElement( format().game );
+           launchBox() && !last.isNull() )
+         FGameList.insertAfter( node, last );
+      else
+         FGameList.appendChild( node );
+      setChildText( node, format().path,
+                    launchBox() ? toDevicePath( FSystem.romMap, systemDir.filePath( relative ) )
+                                : QStringLiteral( "./" ) + relative );
       setChildText( node, format().name, info.completeBaseName() );
+      fillNewLaunchBoxGame( node );
 
       added << node;
       FEntries.append( { gameFromNode( node ), node } );
@@ -215,6 +280,74 @@ Result<> Gamelist::checkIndex( int aIndex ) const
    return {};
 }
 
+Gamelist::Entry Gamelist::copyOf( int aIndex ) const
+{
+   const Entry& entry = FEntries.at( aIndex );
+   return { entry.game, entry.node.cloneNode().toElement() };
+}
+
+void Gamelist::restore( int aIndex, const Entry& aBefore )
+{
+   Entry& entry = FEntries[aIndex];
+   entry.node.parentNode().replaceChild( aBefore.node, entry.node );
+   entry = aBefore;
+}
+
+void Gamelist::fillNewLaunchBoxGame( QDomElement aNode )
+{
+   if ( !launchBox() )
+      return;
+
+   const QString platform = childText( FGameList.firstChildElement( Cst_LaunchBoxPlatform ),
+                                       QLatin1StringView( "Name" ) );
+   setChildText( aNode, Cst_LaunchBoxId, QUuid::createUuid().toString( QUuid::WithoutBraces ) );
+   setChildText( aNode, Cst_LaunchBoxPlatform, platform.isEmpty() ? FSystem.folderName : platform );
+   setChildText( aNode, Cst_LaunchBoxAdded, launchBoxNow() );
+   touch( aNode );
+}
+
+void Gamelist::touch( QDomElement aNode )
+{
+   if ( launchBox() )
+      setChildText( aNode, Cst_LaunchBoxModified, launchBoxNow() );
+}
+
+QStringList Gamelist::launchBoxLinks( const QDomElement& aNode ) const
+{
+   QStringList links;
+   if ( !launchBox() )
+      return links;
+   for ( QDomElement child = aNode.firstChildElement(); !child.isNull();
+         child = child.nextSiblingElement() ) {
+      const QString tag = child.tagName();
+      if ( tag.startsWith( QLatin1String( "Android" ) ) &&
+           tag.endsWith( QLatin1String( "Path" ) ) && !child.text().isEmpty() )
+         links << child.text();
+   }
+   return links;
+}
+
+QStringList Gamelist::unlinkedFiles( const QStringList& aLinks ) const
+{
+   if ( aLinks.isEmpty() )
+      return {};
+
+   QSet<QString> linked;
+   for ( const Entry& entry : FEntries ) {
+      for ( const QString& link : launchBoxLinks( entry.node ) )
+         linked.insert( fileKey( link, FFoldsCase ) );
+   }
+
+   QStringList files;
+   for ( const QString& link : aLinks ) {
+      const QString file = physicalPath( mediaBaseDir(), link );
+      if ( !linked.contains( fileKey( link, FFoldsCase ) ) && !files.contains( file ) &&
+           isInsideDir( mediaBaseDir(), file ) && QFileInfo( file ).isFile() )
+         files << file;
+   }
+   return files;
+}
+
 QString Gamelist::backupPath( const QString& aGamelistPath )
 {
    return aGamelistPath + QDateTime::currentDateTime().toString( Cst_BackupStamp ) +
@@ -248,7 +381,9 @@ Result<> Gamelist::save()
          QStringLiteral( "Cannot write %1: %2" ).arg( FSystem.gamelistPath, file.errorString() )
       };
 
-   const QByteArray content = FDocument.toByteArray( format().indent );
+   QByteArray content = FDocument.toByteArray( format().indent );
+   if ( launchBox() )
+      content = launchBoxXml( content );
    if ( file.write( content ) != content.size() ) {
       file.cancelWriting();
       return Error{
@@ -290,20 +425,42 @@ void Gamelist::setChildText( QDomElement aNode, QLatin1StringView aName, const Q
 
 void Gamelist::setLinkText( QDomElement aNode, bool aIsImage, const QString& aLink )
 {
-   const QLatin1StringView name = aIsImage ? format().image : format().video;
-   if ( aLink.isEmpty() )
-      aNode.removeChild( aNode.firstChildElement( name ) );
-   else
-      setChildText( aNode, name, aLink );
+   const GamelistFormat::MediaTag& tag = aIsImage ? format().image : format().video;
+   if ( !launchBox() ) {
+      if ( aLink.isEmpty() )
+         aNode.removeChild( aNode.firstChildElement( tag.link ) );
+      else
+         setChildText( aNode, tag.link, aLink );
+      return;
+   }
+
+   // Limitation: no thumbnail of our own, the list shows the full picture. Upgrade: scale one.
+   setChildText( aNode, tag.link, aLink );
+   if ( !tag.thumb.isEmpty() )
+      setChildText( aNode, tag.thumb, aLink );
+   setChildText( aNode, tag.downloaded, aLink.isEmpty() ? Cst_False : Cst_True );
+   setChildText( aNode, tag.missing, Cst_False );
+   touch( aNode );
+}
+
+GameFieldSet Gamelist::storedFields() const
+{
+   GameFieldSet fields;
+   for ( const GamelistFormat::TextTag& text : format().texts )
+      fields |= text.field;
+   for ( const GamelistFormat::FlagTag& flag : format().flags )
+      fields |= flag.field;
+   return fields;
 }
 
 Result<> Gamelist::setFields( const QVector<int>& aTargets, const GameFields& aValues,
                               GameFieldSet aWhich )
 {
-   if ( !aWhich )
+   const GameFieldSet which = aWhich & storedFields();
+   if ( !which )
       return {};
 
-   return applyAndSave( aTargets, [&] { applyFields( aTargets, aValues, aWhich ); } );
+   return applyAndSave( aTargets, [&] { applyFields( aTargets, aValues, which ); } );
 }
 
 Result<> Gamelist::editNames( const QVector<int>& aTargets, const NameEdit& aEdit )
@@ -320,6 +477,7 @@ Result<> Gamelist::editNames( const QVector<int>& aTargets, const NameEdit& aEdi
          const QString name = applyNameEdit( FEntries.at( index ).game.name, aEdit );
          setChildText( FEntries[index].node, format().name, name );
          FEntries[index].game.name = name;
+         touch( FEntries[index].node );
       }
       countDuplicates();
    } );
@@ -331,9 +489,7 @@ Result<> Gamelist::applyAndSave( const QVector<int>& aTargets, const std::functi
    QVector<std::pair<int, Entry>> before;
    for ( int index : aTargets ) {
       if ( index >= 0 && index < FEntries.size() )
-         before.append(
-            { index,
-              { FEntries.at( index ).game, FEntries.at( index ).node.cloneNode().toElement() } } );
+         before.append( { index, copyOf( index ) } );
    }
    if ( before.isEmpty() )
       return {};
@@ -341,10 +497,8 @@ Result<> Gamelist::applyAndSave( const QVector<int>& aTargets, const std::functi
    aApply();
 
    if ( const Result<> saved = save(); !saved ) {
-      for ( const auto& [index, entry] : std::as_const( before ) ) {
-         FEntries[index].node.parentNode().replaceChild( entry.node, FEntries[index].node );
-         FEntries[index] = entry;
-      }
+      for ( const auto& [index, entry] : std::as_const( before ) )
+         restore( index, entry );
       countDuplicates();
       return saved;
    }
@@ -356,7 +510,7 @@ Result<> Gamelist::setFields( const QVector<FieldUpdate>& aUpdates )
 {
    QVector<int> targets;
    for ( const FieldUpdate& update : aUpdates )
-      if ( update.which )
+      if ( update.which & storedFields() )
          targets.append( update.index );
 
    return applyAndSave( targets, [&] {
@@ -391,11 +545,11 @@ void Gamelist::applyFieldsTo( int aIndex, const GameFields& aValues, GameFieldSe
    for ( const GamelistFormat::TextTag& text : format().texts ) {
       if ( !( aWhich & text.field ) )
          continue;
-      // A value the format cannot hold, such as a malformed date, is blank in both.
       const QString& value = aValues.*text.value;
       const QString stored = text.toFile ? text.toFile( value ) : value;
       setChildText( node, text.tag, stored );
-      game.*text.stored = stored.isEmpty() ? QString() : value;
+      // Read back, so a value the format cannot hold, such as a malformed date, shows at once.
+      game.*text.stored = text.toDisplay ? text.toDisplay( stored ) : stored;
    }
 
    for ( const GamelistFormat::FlagTag& flag : format().flags ) {
@@ -405,6 +559,7 @@ void Gamelist::applyFieldsTo( int aIndex, const GameFields& aValues, GameFieldSe
       setChildText( node, flag.tag, value == 0 ? Cst_False : Cst_True );
       game.*flag.stored = value;
    }
+   touch( node );
 }
 
 QString Gamelist::freeMediaLink( int aIndex, bool aIsImage, const QString& aSuffix ) const
@@ -418,7 +573,7 @@ QString Gamelist::freeMediaLink( int aIndex, bool aIsImage, const QString& aSuff
       const QString link = FMedia->newLink( game, aIsImage, suffix, attempt );
       if ( !FMedia->linked() )
          return link;
-      const QString target = writeTarget( FRomDir, link );
+      const QString target = writeTarget( mediaBaseDir(), link );
 
       // Limitation: a scan of every game per attempt, so a ChangeAll over N games is O(N^2)
       // (~25M compares at 5000). Upgrade: a set of the taken keys, built once per batch.
@@ -455,7 +610,7 @@ Result<Gamelist::MediaWrite> Gamelist::applyImage( int aIndex, const QImage& aPi
 {
    Game& game = FEntries[aIndex].game;
    const QString link = freeMediaLink( aIndex, true );
-   const QString target = writeTarget( FRomDir, link );
+   const QString target = writeTarget( mediaBaseDir(), link );
 
    if ( !QDir().mkpath( QFileInfo( target ).path() ) )
       return Error{ QStringLiteral( "Cannot create %1." ).arg( QFileInfo( target ).path() ) };
@@ -471,7 +626,7 @@ Result<Gamelist::MediaWrite> Gamelist::applyImage( int aIndex, const QImage& aPi
    write.index = aIndex;
    write.isImage = true;
    write.target = target;
-   write.before = game;
+   write.before = copyOf( aIndex );
    if ( !FMedia->linked() && !game.missingImage &&
         !sameFile( game.physicalImagePath, target, FFoldsCase ) )
       write.stale = game.physicalImagePath;
@@ -482,17 +637,9 @@ Result<Gamelist::MediaWrite> Gamelist::applyImage( int aIndex, const QImage& aPi
    return write;
 }
 
-void Gamelist::restoreLink( int aIndex, bool aIsImage, const Game& aBefore )
-{
-   FEntries[aIndex].game = aBefore;
-   if ( FMedia->linked() )
-      setLinkText( FEntries[aIndex].node, aIsImage,
-                   aIsImage ? aBefore.imagePath : aBefore.videoPath );
-}
-
 QString Gamelist::undoMedia( const MediaWrite& aWrite )
 {
-   restoreLink( aWrite.index, aWrite.isImage, aWrite.before );
+   restore( aWrite.index, aWrite.before );
    if ( aWrite.target.isEmpty() )
       return {};
 
@@ -547,6 +694,11 @@ Result<> Gamelist::commitMedia( const QVector<MediaWrite>& aWrites )
          QFile::remove( write.backup );
       if ( !write.stale.isEmpty() )
          QFile::remove( write.stale );
+      // Only now: a later write of the batch may have taken a name an earlier one gave up.
+      if ( !write.target.isEmpty() ) {
+         for ( const QString& file : unlinkedFiles( launchBoxLinks( write.before.node ) ) )
+            QFile::remove( file );
+      }
    }
    return {};
 }
@@ -613,7 +765,7 @@ Result<int> Gamelist::linkMedia( const QVector<MediaLink>& aLinks )
       return Error{ QStringLiteral(
          "ES-DE finds media by the ROM's name; there is nothing to link." ) };
 
-   const QDir systemDir( FRomDir );
+   const QDir mediaDir( mediaBaseDir() );
 
    // No file is touched, so the journal holds only the games as they were.
    QVector<MediaWrite> writes;
@@ -621,15 +773,14 @@ Result<int> Gamelist::linkMedia( const QVector<MediaLink>& aLinks )
       if ( link.index < 0 || link.index >= FEntries.size() )
          continue;
 
-      Game& game = FEntries[link.index].game;
-
       MediaWrite write;
       write.index = link.index;
       write.isImage = link.isImage;
-      write.before = game;
+      write.before = copyOf( link.index );
       writes.append( write );
 
-      const QString text = QStringLiteral( "./" ) + systemDir.relativeFilePath( link.path );
+      const QString text = ( launchBox() ? QString() : QStringLiteral( "./" ) ) +
+                           mediaDir.relativeFilePath( link.path );
       setMediaLink( link.index, link.isImage, text, link.path );
    }
 
@@ -644,6 +795,9 @@ Result<int> Gamelist::linkMedia( const QVector<MediaLink>& aLinks )
 
 Result<int> Gamelist::renameMedia( const QVector<MediaRename>& aRenames )
 {
+   if ( launchBox() )
+      return Error{ QStringLiteral(
+         "LaunchBox names media after the game's title, not its ROM." ) };
    if ( conventionalMedia() )
       return Error{ QStringLiteral(
          "ES-DE finds media by the ROM's name; renaming it would lose it." ) };
@@ -659,14 +813,14 @@ Result<int> Gamelist::renameMedia( const QVector<MediaRename>& aRenames )
                                           .arg( rename.path, rename.newPath ) );
       }
 
-      Game& game = FEntries[rename.index].game;
+      const Game& game = FEntries.at( rename.index ).game;
 
       MediaWrite write;
       write.index = rename.index;
       write.isImage = rename.isImage;
       write.target = rename.newPath;
       write.movedFrom = rename.path;
-      write.before = game;
+      write.before = copyOf( rename.index );
       writes.append( write );
 
       // Only the file name changes: the folder part of the link stays as written.
@@ -703,7 +857,7 @@ Result<Gamelist::MediaWrite> Gamelist::applyMediaFile( int aIndex, bool aIsImage
 {
    Game& game = FEntries[aIndex].game;
    const QString link = freeMediaLink( aIndex, aIsImage, aSuffix );
-   const QString target = writeTarget( FRomDir, link );
+   const QString target = writeTarget( mediaBaseDir(), link );
 
    if ( !QDir().mkpath( QFileInfo( target ).path() ) )
       return Error{ QStringLiteral( "Cannot create %1." ).arg( QFileInfo( target ).path() ) };
@@ -717,7 +871,7 @@ Result<Gamelist::MediaWrite> Gamelist::applyMediaFile( int aIndex, bool aIsImage
    MediaWrite write;
    write.index = aIndex;
    write.isImage = aIsImage;
-   write.before = game;
+   write.before = copyOf( aIndex );
    const bool missing = aIsImage ? game.missingImage : game.missingVideo;
    const QString& current = aIsImage ? game.physicalImagePath : game.physicalVideoPath;
    if ( !FMedia->linked() && !missing && !sameFile( current, target, FFoldsCase ) )
@@ -822,14 +976,19 @@ Result<> Gamelist::removeMedia( int aIndex, bool aIsImage )
    if ( const Result<> valid = checkIndex( aIndex ); !valid )
       return valid;
 
-   const Game before = FEntries.at( aIndex ).game;
-   const QString file = aIsImage ? before.physicalImagePath : before.physicalVideoPath;
+   const Entry before = copyOf( aIndex );
+   const QString file = aIsImage ? before.game.physicalImagePath : before.game.physicalVideoPath;
 
    setMediaLink( aIndex, aIsImage, QString(), QString() );
 
    if ( const Result<> saved = saveLinks(); !saved ) {
-      restoreLink( aIndex, aIsImage, before );
+      restore( aIndex, before );
       return saved;
+   }
+
+   if ( launchBox() ) {
+      discardFiles( unlinkedFiles( launchBoxLinks( before.node ) ) );
+      return {};
    }
 
    // Only once the gamelist has stopped pointing at it, and only if no other
@@ -872,12 +1031,13 @@ Result<QStringList> Gamelist::detachGame( int aIndex )
       return valid;
 
    const Game game = FEntries.at( aIndex ).game;
+   const QStringList mediaLinks = launchBoxLinks( FEntries.at( aIndex ).node );
    if ( const Result<> removed = removeGames( { aIndex } ); !removed )
       return removed;
 
    QStringList listedRoms;
    for ( const Entry& entry : FEntries )
-      listedRoms << entry.game.physicalRomPath;
+      listedRoms << entry.game.physicalRomPath << entry.game.variantRoms;
 
    QStringList doomed = exclusiveTracks( game.physicalRomPath, listedRoms, FRomDir, FFoldsCase );
 
@@ -889,7 +1049,14 @@ Result<QStringList> Gamelist::detachGame( int aIndex )
       doomed << aPath;
    };
 
-   drop( game.physicalRomPath, &Game::physicalRomPath );
+   const bool variantElsewhere =
+      std::any_of( FEntries.cbegin(), FEntries.cend(), [&]( const Entry& aEntry ) {
+         return aEntry.game.variantRoms.contains( game.physicalRomPath );
+      } );
+   if ( !variantElsewhere )
+      drop( game.physicalRomPath, &Game::physicalRomPath );
+   if ( launchBox() )
+      return doomed + unlinkedFiles( mediaLinks );
    if ( FMedia->linked() ) {
       drop( game.physicalImagePath, &Game::physicalImagePath );
       drop( game.physicalVideoPath, &Game::physicalVideoPath );
@@ -923,20 +1090,38 @@ Result<> Gamelist::removeGames( const QVector<int>& aIndexes )
       QDomNode next;
    };
    QVector<Removed> removed;
+   const auto take = [&removed]( const QDomElement& aNode ) {
+      removed.append( { aNode, aNode.parentNode(), aNode.nextSibling() } );
+      removed.last().parent.removeChild( aNode );
+   };
+   QSet<QString> ids;
    for ( int index = 0; index < FEntries.size(); ++index ) {
       if ( !doomed.contains( index ) )
          continue;
-
       const QDomElement node = FEntries.at( index ).node;
-      removed.append( { node, node.parentNode(), node.nextSibling() } );
-      removed.last().parent.removeChild( node );
+      ids.insert( childText( node, Cst_LaunchBoxId ) );
+      take( node );
+   }
+   if ( launchBox() ) {
+      QDomElement next;
+      for ( QDomElement node = FGameList.firstChildElement( Cst_LaunchBoxVariant ); !node.isNull();
+            node = next ) {
+         next = node.nextSiblingElement( Cst_LaunchBoxVariant );
+         if ( const QString id = childText( node, Cst_LaunchBoxGameId );
+              !id.isEmpty() && ids.contains( id ) )
+            take( node );
+      }
    }
 
    if ( const Result<> saved = save(); !saved ) {
       // Backwards, so every remembered neighbour is back in place first.
       for ( auto it = removed.crbegin(); it != removed.crend(); ++it ) {
          QDomNode parent = it->parent;
-         parent.insertBefore( it->node, it->next );
+         // With no neighbour, Qt's insertBefore() puts the node first.
+         if ( it->next.isNull() )
+            parent.appendChild( it->node );
+         else
+            parent.insertBefore( it->node, it->next );
       }
       return saved;
    }

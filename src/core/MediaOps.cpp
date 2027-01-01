@@ -1,5 +1,6 @@
 #include "MediaOps.h"
 
+#include "LaunchBoxLibrary.h"
 #include "PathUtil.h"
 
 #include <algorithm>
@@ -24,6 +25,8 @@ const QStringList Cst_VideoSearchFolders = { QStringLiteral( "./media/videos/" )
 // What scrapers append to the ROM name, in order of preference: the plain name first.
 const QStringList Cst_ImageStems = { QString(), Cst_ImageDash };
 const QStringList Cst_VideoStems = { QString(), Cst_VideoDash };
+// LaunchBox numbers the files of games with the same title.
+const QStringList Cst_LaunchBoxStems = { QString(), QStringLiteral( "-01" ) };
 
 // Kind of file by MIME type, so no extension list to keep.
 const QString Cst_ImageMime = QStringLiteral( "image/" );
@@ -104,6 +107,8 @@ QStringList unlistedRoms( const Gamelist& aList )
    for ( int index = 0; index < aList.count(); ++index ) {
       if ( !aList.at( index ).physicalRomPath.isEmpty() )
          listed.insert( fileKey( aList.at( index ).physicalRomPath, aList.foldsCase() ) );
+      for ( const QString& variant : aList.at( index ).variantRoms )
+         listed.insert( fileKey( variant, aList.foldsCase() ) );
    }
 
    // Media is not a ROM: skip the folders the gamelist keeps its art in (when
@@ -188,8 +193,21 @@ Result<int> deleteOldBackups( const Gamelist& aList, int aKeep )
    return removed;
 }
 
+QString mediaActionNotice( const Gamelist& aList, bool aRename )
+{
+   if ( aList.conventionalMedia() )
+      return QStringLiteral(
+         "ES-DE finds media by the ROM's name, so there is nothing to do here." );
+   if ( aRename && aList.system().layout == SystemLayout::LaunchBox )
+      return QStringLiteral(
+         "LaunchBox names media after the game's title, so there is nothing to do here." );
+   return {};
+}
+
 QVector<MediaLink> unlinkedMedia( const Gamelist& aList )
 {
+   const bool launchBox = aList.system().layout == SystemLayout::LaunchBox;
+
    struct Kind
    {
       bool isImage;
@@ -199,9 +217,9 @@ QVector<MediaLink> unlinkedMedia( const Gamelist& aList )
    };
    const Kind kinds[] = {
       { true, Cst_ImageMime, QStringList( aList.imageFolder() ) + Cst_ImageSearchFolders,
-        Cst_ImageStems },
+        launchBox ? Cst_LaunchBoxStems : Cst_ImageStems },
       { false, Cst_VideoMime, QStringList( aList.videoFolder() ) + Cst_VideoSearchFolders,
-        Cst_VideoStems },
+        launchBox ? Cst_LaunchBoxStems : Cst_VideoStems },
    };
 
    QVector<MediaLink> found;
@@ -217,7 +235,7 @@ QVector<MediaLink> unlinkedMedia( const Gamelist& aList )
       QStringList seen;
       for ( const QString& link : kind.folders ) {
          // An empty folder (a link with no '/') would be QDir(""): the working directory.
-         const QString path = physicalPath( aList.romDir(), link );
+         const QString path = physicalPath( aList.mediaBaseDir(), link );
          if ( path.isEmpty() || seen.contains( path ) )
             continue;
          seen << path;
@@ -237,7 +255,9 @@ QVector<MediaLink> unlinkedMedia( const Gamelist& aList )
 
          // "Sonic" for Sonic.zip, and "Sonic.zip" itself: ES names the media of a
          // ScummVM "game" folder, wetlands-us.scummvm, after the whole name.
-         const QStringList bases = { game.romNameWoExt().toLower(), game.romName().toLower() };
+         QStringList bases = { game.romNameWoExt().toLower(), game.romName().toLower() };
+         if ( launchBox && !game.name.isEmpty() )
+            bases.prepend( launchBoxFileName( game.name ).toLower() );
          for ( const Folder& folder : folders ) {
             const QString name = findMedia( folder.index, bases, kind.stems );
             if ( !name.isEmpty() ) {

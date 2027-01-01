@@ -2,6 +2,8 @@
 
 #include <QString>
 
+class Gamelist;
+
 // What the filter combo offers. The enumerators are in the order the combo lists them.
 // SameRegion..SameRom are "same as the selected game", and must stay contiguous:
 // filterDependsOnSelection() is a range check.
@@ -43,6 +45,9 @@ enum class FilterCategory
 
 const char* filterCategoryName( FilterCategory aCategory );
 
+// False for a field aList's layout does not have: the filter would never match.
+bool filterOffered( const Gamelist& aList, FilterCategory aCategory );
+
 // Whether the answer depends on which game is selected, so a view must re-run the
 // filter when the selection changes.
 inline bool filterDependsOnSelection( FilterCategory aCategory )
@@ -61,8 +66,6 @@ struct FilterSpec
    // view must re-run the filter when the selection changes.
    int reference = -1;
 };
-
-class Gamelist;
 
 // What the list shows for that game, and what the search text matches.
 QString displayName( const Gamelist& aList, int aIndex, const FilterSpec& aFilter );

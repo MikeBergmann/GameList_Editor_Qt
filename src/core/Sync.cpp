@@ -383,6 +383,12 @@ SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress,
    };
 
    const QString name = aPair.source.folderName;
+   if ( aPair.source.layout == SystemLayout::LaunchBox ||
+        aPair.target.layout == SystemLayout::LaunchBox ) {
+      plan.problems
+         << QStringLiteral( "%1: syncing a LaunchBox library is not supported yet." ).arg( name );
+      return plan;
+   }
    if ( !aPair.targetExists && !isSafeFolderName( name ) ) {
       plan.problems << QStringLiteral( "%1: cannot be created on the target, the name is a path or "
                                        "not a valid folder name on every system." )

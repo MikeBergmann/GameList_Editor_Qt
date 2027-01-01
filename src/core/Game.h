@@ -3,6 +3,7 @@
 #include <QDateTime>
 #include <QFileInfo>
 #include <QString>
+#include <QStringList>
 
 // One <game> node of gamelist.xml. Plain data: the XML layer fills it in.
 struct Game
@@ -43,11 +44,17 @@ struct Game
    QString physicalImagePath;
    QString physicalVideoPath;
 
+   // LaunchBox: other ROMs of the same game (region, revision), resolved like the one above.
+   QStringList variantRoms;
+   // LaunchBox: the game's id in its Games Database.
+   QString databaseId;
+
    QString romName() const { return QFileInfo( romPath ).fileName(); }
    QString romNameWoExt() const { return QFileInfo( romPath ).completeBaseName(); }
 };
 
-// The 12 editable fields as one value: what the editor panels hand to Gamelist::setFields.
+// The 12 editable fields and the database id as one value: what the editor panels hand to
+// Gamelist::setFields.
 struct GameFields
 {
    QString name;
@@ -59,6 +66,8 @@ struct GameFields
    QString releaseDate;
    QString description;
    QString region;
+   // Only a scrape sets it; empty is "not set".
+   QString databaseId;
 
    // -1 is "not set"
    int kidGame = -1;
@@ -80,6 +89,7 @@ enum GameField
    gfKidGame = 1 << 9,
    gfHidden = 1 << 10,
    gfFavorite = 1 << 11,
+   gfDatabaseId = 1 << 12,
 };
 Q_DECLARE_FLAGS( GameFieldSet, GameField )
 Q_DECLARE_OPERATORS_FOR_FLAGS( GameFieldSet )

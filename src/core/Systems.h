@@ -12,11 +12,19 @@
 enum class SystemLayout
 {
    Legacy,
-   Esde
+   Esde,
+   LaunchBox
+};
+
+// A folder on the device and where a copy of it is here. Empty: the paths hold as they are.
+struct PathMap
+{
+   QString device;
+   QString local;
 };
 
 // One system folder that holds a gamelist.xml: under the ROM root, or (ES-DE) under
-// the app-data folder's gamelists/, with the ROMs in romDir.
+// the app-data folder's gamelists/, with the ROMs in romDir. LaunchBox: one platform file.
 struct SystemEntry
 {
    SystemEntry() = default;
@@ -32,13 +40,16 @@ struct SystemEntry
    SystemKind kind = skOther;
    QString gamelistPath;
    QString romDir;    // base of <path> and media links; empty: the gamelist's folder
-   QString
-      mediaDir;  // ES-DE: media found by the ROM's name, <image>/<video> ignored; empty: by link
+   // ES-DE: media found by the ROM's name, <image>/<video> ignored. LaunchBox: the library
+   // folder, which the media links are relative to. Empty: links relative to romDir.
+   QString mediaDir;
    SystemLayout layout = SystemLayout::Legacy;
+   PathMap romMap;  // LaunchBox only
 };
 
-// aRootPath is a ROM root (a gamelist.xml per system folder) or an ES-DE app-data folder
-// (gamelists/<system>/gamelist.xml). Systems with no gamelist are left out.
+// aRootPath is a ROM root (a gamelist.xml per system folder), an ES-DE app-data folder
+// (gamelists/<system>/gamelist.xml) or a LaunchBox for Android library. Systems with no gamelist
+// are left out.
 QVector<SystemEntry> scanSystems( const QString& aRootPath );
 
 // The entry a system would have under aRootPath, whether or not its gamelist exists yet.
@@ -51,8 +62,15 @@ QString romDirOf( const SystemEntry& aSystem );
 // An empty <gameList/>, folders included. An Error if the file already exists.
 Result<> createGamelist( const QString& aPath );
 
-// Only folders the tables do not know (skOther) are looked up in the user's mapping.
+// What the user has set up: the kind of folders the tables do not know (skOther), and where
+// the ROMs of a LaunchBox library are.
 void applySystemMap( QVector<SystemEntry>& aSystems );
+
+// Whether the name alone gives the kind, so a mapping would be ignored.
+bool kindIsKnown( const SystemEntry& aSystem );
+
+// An empty aMap forgets the mapping of the library at aRoot.
+void setPathMapping( const QString& aRoot, const PathMap& aMap );
 
 // skOther forgets the mapping.
 void setSystemMapping( const QString& aFolderName, SystemKind aKind );
@@ -67,6 +85,7 @@ struct SystemKindChoice
 QVector<SystemKindChoice> systemKindChoices();
 
 // The combo text: the table name, plus the folder name when it differs (a mapped folder).
+// LaunchBox systems keep their platform name.
 // aGenesis shows the Mega Drive under its US name.
 QString systemDisplayName( const SystemEntry& aSystem, bool aGenesis );
 

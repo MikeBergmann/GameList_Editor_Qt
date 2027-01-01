@@ -29,7 +29,10 @@ Page {
       { key: "", label: "More info", type: "moreInfo" }
    ]
    readonly property var godRows: [ { key: "", label: "Delete game", type: "deleteGame" } ]
-   readonly property var allRows: settings.values.godMode ? rows.concat( godRows ) : rows
+   // A bool of its own: allRows must not follow every edit, a new model resets the list.
+   readonly property bool kidGame: edit.hasKidGame
+   readonly property var allRows: ( settings.values.godMode ? rows.concat( godRows ) : rows )
+                                  .filter( ( aRow ) => aRow.key !== "kidGame" || kidGame )
 
    function removeGame( aDeleteFiles ) {
       edit.deleteGame( aDeleteFiles )

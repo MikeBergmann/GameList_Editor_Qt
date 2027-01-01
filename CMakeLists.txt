@@ -82,6 +82,7 @@ add_library( gle_core STATIC
    src/core/GamelistModel.cpp
    src/core/ImageOps.cpp
    src/core/MasterSource.cpp
+   src/core/LaunchBoxLibrary.cpp
    src/core/MediaLayout.cpp
    src/core/MediaOps.cpp
    src/core/NameEdit.cpp
@@ -209,6 +210,7 @@ add_executable( tests
    tests/tst_scraper.cpp
    tests/tst_scrapepanel.cpp
    tests/tst_shareserver.cpp
+   tests/tst_launchbox_library.cpp
    tests/tst_snapshot.cpp
    tests/tst_sync.cpp
    tests/tst_systems.cpp

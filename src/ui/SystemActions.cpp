@@ -75,19 +75,17 @@ ViewUpdate addMissingRoms( QWidget* aParent, Gamelist& aGamelist )
    return added.value() == 0 ? ViewUpdate::None : ViewUpdate::Reset;
 }
 
-// ES-DE names media after the ROM, so linking and renaming have nothing to do.
-static bool esdeNotice( QWidget* aParent, const Gamelist& aGamelist )
+static bool nothingToDo( QWidget* aParent, const Gamelist& aGamelist, bool aRename )
 {
-   if ( aGamelist.conventionalMedia() )
-      QMessageBox::information(
-         aParent, QStringLiteral( "GameList Editor Qt" ),
-         QStringLiteral( "ES-DE finds media by the ROM's name, so there is nothing to do here." ) );
-   return aGamelist.conventionalMedia();
+   const QString notice = mediaActionNotice( aGamelist, aRename );
+   if ( !notice.isEmpty() )
+      QMessageBox::information( aParent, QStringLiteral( "GameList Editor Qt" ), notice );
+   return !notice.isEmpty();
 }
 
 ViewUpdate linkExistingMedia( QWidget* aParent, Gamelist& aGamelist )
 {
-   if ( esdeNotice( aParent, aGamelist ) )
+   if ( nothingToDo( aParent, aGamelist, false ) )
       return ViewUpdate::None;
 
    const QVector<MediaLink> candidates = unlinkedMedia( aGamelist );
@@ -112,7 +110,7 @@ ViewUpdate linkExistingMedia( QWidget* aParent, Gamelist& aGamelist )
 
 ViewUpdate renameMediaAfterRoms( QWidget* aParent, Gamelist& aGamelist )
 {
-   if ( esdeNotice( aParent, aGamelist ) )
+   if ( nothingToDo( aParent, aGamelist, true ) )
       return ViewUpdate::None;
 
    // Strict is the superset: if it finds nothing, no checkbox state can.
@@ -185,7 +183,7 @@ std::optional<SystemKind> chooseSystemKind( QWidget* aParent, const SystemEntry&
 {
    // The mapping is only consulted for folders the tables do not know, so for a
    // known one it would be saved and then silently ignored.
-   if ( systemKindFromFolder( aSystem.folderName ) != skOther ) {
+   if ( kindIsKnown( aSystem ) ) {
       QMessageBox::information( aParent, QStringLiteral( "GameList Editor Qt" ),
                                 QStringLiteral( "This folder name is already a known system." ) );
       return std::nullopt;

@@ -594,6 +594,7 @@ void ScrapeController::handleGameInfo( const ScrapedInfo& aInfo )
    FFields.rating = aInfo.rating;
    FFields.players = aInfo.players;
    FFields.description = aInfo.description;
+   FFields.databaseId = aInfo.databaseId;
    FSaveVideo = !aInfo.videoLink.isEmpty();
    emit resultChanged();
    emit saveChoiceChanged();
