@@ -163,7 +163,12 @@ QString Gamelist::launchBoxRomDir() const
       if ( const QString path = childText( node, format().path ); !path.isEmpty() )
          roms << mapDevicePath( FSystem.romMap, path );
    }
-   return roms.isEmpty() ? romDirOf( FSystem ) : commonFolder( roms );
+   const QString common = commonFolder( roms );
+   const QString& known = FSystem.romDir;
+   if ( !known.isEmpty() &&
+        ( roms.isEmpty() || common == known || common.startsWith( known + QLatin1Char( '/' ) ) ) )
+      return known;
+   return roms.isEmpty() ? romDirOf( FSystem ) : common;
 }
 
 QHash<QString, QStringList> Gamelist::launchBoxVariants() const

@@ -23,11 +23,13 @@ struct SystemPair
    SystemEntry source;
    SystemEntry target;
    bool targetExists = false;  // false: the target has no gamelist.xml yet
+   QString problem;            // why the two cannot be synced; empty: they can
 };
 
 // Each master system with its partner under aTargetRoot: the same folder name, else the same
-// SystemKind (never skOther). One without a partner gets the entry the target would have.
-// megadrive and genesis are two kinds and are not paired.
+// SystemKind (never skOther), else the same LaunchBox platform when one side is LaunchBox. One
+// without a partner gets the entry the target would have, named the way the target's layout does.
+// megadrive and genesis are two kinds and are not paired, except with LaunchBox.
 QVector<SystemPair> pairSystems( const QVector<SystemEntry>& aMaster, const QString& aTargetRoot );
 
 // A game that needs something done on the target.
@@ -36,7 +38,7 @@ struct SyncGame
    int sourceIndex = -1;
    int targetIndex = -1;  // -1: new on the target
    QString name;
-   QString romLink;       // the master's <path>
+   QString romLink;       // the master's <path>; LaunchBox: relative to its ROM folder
    RomCopyPlan rom;       // empty when the ROM folders are the same one
    GameFieldSet fields;   // what to write: what differs, or what is set for a new game
    QString imageSource;   // absolute; empty: no picture to copy
@@ -48,6 +50,7 @@ struct SystemPlan
    SystemPair pair;
    bool createTarget = false;  // the gamelist (and folders) must be made first
    bool copyRoms = false;      // the target's ROM folder is another folder
+   QString targetRomDir;       // empty: a LaunchBox ROM folder that is not reachable here
    QVector<SyncGame> games;    // only those with something to do
    int unchanged = 0;
    QStringList targetOnly;     // names of target games the master does not have; never removed

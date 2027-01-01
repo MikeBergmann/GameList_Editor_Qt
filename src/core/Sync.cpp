@@ -1,6 +1,7 @@
 #include "Sync.h"
 
 #include "Gamelist.h"
+#include "LaunchBoxLibrary.h"
 #include "PathUtil.h"
 
 #include <QDir>
@@ -12,10 +13,85 @@
 
 namespace {
 
+bool isLaunchBox( const SystemEntry& aSystem )
+{
+   return aSystem.layout == SystemLayout::LaunchBox;
+}
+
+// QDir alone would fail on Windows, where a device path ("/storage/...") is not absolute.
+QString relativeRom( const Gamelist& aList, const QString& aPhysicalPath )
+{
+   const QString prefix = aList.romDir() + QLatin1Char( '/' );
+   return aPhysicalPath.startsWith( prefix )
+             ? aPhysicalPath.mid( prefix.size() )
+             : QDir( aList.romDir() ).relativeFilePath( aPhysicalPath );
+}
+
 // By the file's case on disk, so a Windows link matches the file a sync copied.
 QString romKey( const Gamelist& aList, const QString& aPhysicalPath, bool aFoldsCase )
 {
-   return fileKey( QDir( aList.romDir() ).relativeFilePath( aPhysicalPath ), aFoldsCase );
+   return fileKey( relativeRom( aList, aPhysicalPath ), aFoldsCase );
+}
+
+QString romLinkOf( const Gamelist& aList, const Game& aGame )
+{
+   return isLaunchBox( aList.system() ) ? relativeRom( aList, aGame.physicalRomPath )
+                                        : aGame.romPath;
+}
+
+// Whether ROMs can be read from, or put into, a system's ROM folder. Only a LaunchBox library
+// can be here without its card.
+bool romsReachable( const SystemEntry& aSystem, const QString& aRomDir )
+{
+   return !isLaunchBox( aSystem ) ||
+          ( !aSystem.romDir.isEmpty() &&
+            ( QFileInfo( aRomDir ).isDir() || QFileInfo( QFileInfo( aRomDir ).path() ).isDir() ) );
+}
+
+// The platform name in a new LaunchBox file.
+QString launchBoxPlatform( const SystemEntry& aSystem )
+{
+   const QString name = QLatin1String( systemInfo( aSystem.kind ).lbName );
+   return name.isEmpty() ? aSystem.folderName : name;
+}
+
+// aValue after being written to and read from a file of aLayout, which may keep less of it.
+QString asStored( SystemLayout aLayout, GameFieldSet aField, const QString& aValue )
+{
+   for ( const GamelistFormat::TextTag& text : gamelistFormat( aLayout ).texts ) {
+      if ( text.field == aField )
+         return text.toFile && text.toDisplay ? text.toDisplay( text.toFile( aValue ) ) : aValue;
+   }
+   return aValue;
+}
+
+// Limitation: ES writes "us", LaunchBox "North America", so the region stays out between them.
+// Upgrade: a mapping table.
+GameFieldSet fieldsBetween( SystemLayout aSource, SystemLayout aTarget )
+{
+   if ( ( aSource == SystemLayout::LaunchBox ) != ( aTarget == SystemLayout::LaunchBox ) )
+      return syncedFields() & ~GameFieldSet( gfRegion );
+   return aSource == SystemLayout::LaunchBox ? syncedFields() | gfDatabaseId : syncedFields();
+}
+
+// The fields that differ by more than what one of the two layouts cannot store: "1-4" players
+// is 4 in LaunchBox, and syncing that back must not cost the 1.
+GameFieldSet differingFields( const Game& aTarget, const GameFields& aSource,
+                              SystemLayout aSourceLayout, SystemLayout aTargetLayout )
+{
+   GameFieldSet fields =
+      changedFields( aTarget, aSource ) & fieldsBetween( aSourceLayout, aTargetLayout );
+   const GameFields target = gameFields( aTarget );
+   for ( const GamelistFormat::TextTag& text : gamelistFormat( aTargetLayout ).texts ) {
+      if ( !text.value || !( fields & text.field ) )
+         continue;
+      const QString& from = aSource.*text.value;
+      const QString& to = target.*text.value;
+      if ( asStored( aTargetLayout, text.field, from ) == to ||
+           asStored( aSourceLayout, text.field, to ) == from )
+         fields &= ~text.field;
+   }
+   return fields;
 }
 
 // A duplicate on the list: the last one wins.
@@ -77,9 +153,9 @@ MediaVerdict judgeMedia( const MasterSource& aMaster, const Game& aSource, const
 }
 
 // Why a master game stays off the plan; empty when it can go on.
-QString rejection( const Game& aSource, bool aDuplicate, bool aOnTarget )
+QString rejection( const Game& aSource, const QString& aRomLink, bool aDuplicate, bool aOnTarget )
 {
-   if ( QDir::isAbsolutePath( aSource.romPath ) )
+   if ( QDir::isAbsolutePath( aRomLink ) || aRomLink.startsWith( QLatin1Char( '/' ) ) )
       return QStringLiteral( "%1: the path %2 is absolute and cannot be matched." )
          .arg( aSource.name, aSource.romPath );
 
@@ -112,16 +188,16 @@ SyncGame planGame( SystemPlan& aPlan, const MasterSource& aSource, const Gamelis
    game.sourceIndex = aSourceIndex;
    game.targetIndex = aTargetIndex;
    game.name = source.name;
-   game.romLink = source.romPath;
+   game.romLink = romLinkOf( aMaster, source );
 
+   const SystemLayout from = aPlan.pair.source.layout;
+   const SystemLayout to = aPlan.pair.target.layout;
    const GameFields values = gameFields( source );
-   game.fields = ( aTargetIndex < 0 ? filledFields( values )
-                                    : changedFields( aTarget.at( aTargetIndex ), values ) ) &
-                 syncedFields();
+   game.fields = aTargetIndex < 0 ? filledFields( values ) & fieldsBetween( from, to )
+                                  : differingFields( aTarget.at( aTargetIndex ), values, from, to );
 
    if ( aPlan.copyRoms && !source.isOrphan ) {
-      game.rom =
-         planRomCopy( aMaster.romDir(), romDirOf( aPlan.pair.target ), source.romPath, aSource );
+      game.rom = planRomCopy( aMaster.romDir(), aPlan.targetRomDir, game.romLink, aSource );
       aPlan.problems << game.rom.problems;
       aPlan.romBytes += game.rom.bytes;
    }
@@ -146,7 +222,7 @@ Result<> checkMasterUnchanged( const SystemPlan& aPlan, const Gamelist& aMaster 
 {
    for ( const SyncGame& game : aPlan.games ) {
       if ( game.sourceIndex < 0 || game.sourceIndex >= aMaster.count() ||
-           aMaster.at( game.sourceIndex ).romPath != game.romLink )
+           romLinkOf( aMaster, aMaster.at( game.sourceIndex ) ) != game.romLink )
          return Error{ QStringLiteral(
                           "The master's %1 changed since the plan was made. Plan again." )
                           .arg( aPlan.pair.source.folderName ) };
@@ -181,8 +257,7 @@ Result<> copyPlannedRoms( const SystemPlan& aPlan, MasterSource& aSource, const 
    if ( !aPlan.copyRoms || files.isEmpty() )
       return {};
 
-   if ( const Result<> space = checkFreeSpace( romDirOf( aPlan.pair.target ), aPlan.romBytes );
-        !space )
+   if ( const Result<> space = checkFreeSpace( aPlan.targetRomDir, aPlan.romBytes ); !space )
       return space;
 
    // One file at a time: a remote source holds only the file being copied.
@@ -322,8 +397,12 @@ GameFieldSet syncedFields()
 
 QVector<SystemPair> pairSystems( const QVector<SystemEntry>& aMaster, const QString& aTargetRoot )
 {
+   QVector<SystemEntry> master = aMaster;
+   setLaunchBoxRomDirs( master );
    QVector<SystemEntry> candidates = scanSystems( aTargetRoot );
    applySystemMap( candidates );
+   const QString deviceRoot = setLaunchBoxRomDirs( candidates );
+   const bool toLaunchBox = isLaunchBoxLibrary( aTargetRoot );
    QVector<bool> taken( candidates.size(), false );
 
    // Windows and Android folders differ in case (MAME vs mame) but are one folder on a folding
@@ -344,28 +423,84 @@ QVector<SystemPair> pairSystems( const QVector<SystemEntry>& aMaster, const QStr
    };
 
    // All names first: a mapped folder claiming by kind must not take another's namesake.
-   QVector<int> found( aMaster.size(), -1 );
-   for ( int i = 0; i < aMaster.size(); ++i ) {
-      const QString& folder = aMaster.at( i ).folderName;
+   QVector<int> found( master.size(), -1 );
+   for ( int i = 0; i < master.size(); ++i ) {
+      const QString& folder = master.at( i ).folderName;
       found[i] = claim( [&]( const SystemEntry& aTarget ) {
          return fileKey( aTarget.folderName, foldsCase ) == fileKey( folder, foldsCase );
       } );
    }
-   for ( int i = 0; i < aMaster.size(); ++i ) {
-      const SystemKind kind = aMaster.at( i ).kind;
+   for ( int i = 0; i < master.size(); ++i ) {
+      const SystemKind kind = master.at( i ).kind;
       if ( found[i] < 0 && kind != skOther )
          found[i] = claim( [&]( const SystemEntry& aTarget ) { return aTarget.kind == kind; } );
    }
 
-   QVector<SystemPair> pairs;
-   for ( int i = 0; i < aMaster.size(); ++i ) {
-      const SystemEntry& source = aMaster.at( i );
-      SystemPair pair;
-      pair.source = source;
-      pair.targetExists = found[i] >= 0;
-      pair.target =
-         found[i] >= 0 ? candidates.at( found[i] ) : systemAt( aTargetRoot, source.folderName );
-      pairs.append( pair );
+   const auto platformOf = []( const SystemEntry& aSystem ) {
+      return QLatin1String( systemInfo( aSystem.kind ).lbName );
+   };
+   // LaunchBox has one platform for several ES systems: Arcade for mame, fba and arcade.
+   for ( int i = 0; i < master.size(); ++i ) {
+      const QLatin1String platform = platformOf( master.at( i ) );
+      if ( found[i] < 0 && !platform.isEmpty() && ( toLaunchBox || isLaunchBox( master.at( i ) ) ) )
+         found[i] = claim(
+            [&]( const SystemEntry& aTarget ) { return platformOf( aTarget ) == platform; } );
+   }
+
+   QVector<SystemPair> pairs( master.size() );
+   for ( int i = 0; i < master.size(); ++i ) {
+      pairs[i].source = master.at( i );
+      pairs[i].targetExists = found[i] >= 0;
+      if ( found[i] >= 0 )
+         pairs[i].target = candidates.at( found[i] );
+   }
+
+   for ( SystemPair& pair : pairs ) {
+      const SystemEntry& source = pair.source;
+      const QLatin1String platform = platformOf( source );
+      if ( !pair.targetExists ) {
+         QString name = source.folderName;
+         if ( isLaunchBox( source ) != toLaunchBox ) {
+            if ( platform.isEmpty() || source.kind == skAndroid || source.kind == skWindows ) {
+               pair.problem = QStringLiteral( "%1: no matching system is known on the target. If "
+                                              "the folder is unknown, set its system type first." )
+                                 .arg( name );
+               continue;
+            }
+            name = toLaunchBox ? launchBoxFileName( platform )
+                               : QString( QLatin1String( systemInfo( source.kind ).folder ) );
+         }
+
+         for ( const SystemPair& other : std::as_const( pairs ) ) {
+            const bool samePlatform =
+               toLaunchBox && !platform.isEmpty() && platformOf( other.target ) == platform;
+            if ( !other.target.folderName.isEmpty() &&
+                 ( samePlatform ||
+                   fileKey( other.target.folderName, foldsCase ) == fileKey( name, foldsCase ) ) )
+               pair.problem = QStringLiteral( "%1: %2 on the target is already synced with %3." )
+                                 .arg( source.folderName, name, other.source.folderName );
+         }
+         if ( !pair.problem.isEmpty() )
+            continue;
+         pair.target = systemAt( aTargetRoot, name );
+      }
+
+      if ( !toLaunchBox || pair.target.folderName.isEmpty() || !pair.target.romDir.isEmpty() )
+         continue;
+      // No game tells where its ROMs belong: beside the other systems' folders.
+      QVector<SystemEntry> target{ pair.target };
+      if ( target[0].kind == skOther )
+         target[0].kind = source.kind;
+      applySystemMap( target );
+      pair.target = target[0];
+      const PathMap& map = pair.target.romMap;
+      const QString root = deviceRoot.isEmpty() ? map.device : deviceRoot;
+      const QString folder = isLaunchBox( source ) && source.kind != skOther
+                                ? QString( QLatin1String( systemInfo( source.kind ).folder ) )
+                                : source.folderName;
+      if ( !root.isEmpty() )
+         pair.target.romDir =
+            resolvePath( mapDevicePath( map, root + QLatin1Char( '/' ) + folder ) );
    }
    return pairs;
 }
@@ -383,13 +518,11 @@ SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress,
    };
 
    const QString name = aPair.source.folderName;
-   if ( aPair.source.layout == SystemLayout::LaunchBox ||
-        aPair.target.layout == SystemLayout::LaunchBox ) {
-      plan.problems
-         << QStringLiteral( "%1: syncing a LaunchBox library is not supported yet." ).arg( name );
+   if ( !aPair.problem.isEmpty() ) {
+      plan.problems << aPair.problem;
       return plan;
    }
-   if ( !aPair.targetExists && !isSafeFolderName( name ) ) {
+   if ( !aPair.targetExists && !isSafeFolderName( aPair.target.folderName ) ) {
       plan.problems << QStringLiteral( "%1: cannot be created on the target, the name is a path or "
                                        "not a valid folder name on every system." )
                           .arg( name );
@@ -420,8 +553,25 @@ SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress,
    }
 
    const bool foldsCase = target.foldsCase();
-   plan.copyRoms = !sameLocation( master.romDir(), romDirOf( aPair.target ) );
+   const QString targetRomDir = aPair.targetExists ? target.romDir() : romDirOf( aPair.target );
+   const bool readable = romsReachable( aPair.source, master.romDir() );
+   const bool writable = romsReachable( aPair.target, targetRomDir );
+   if ( writable )
+      plan.targetRomDir = targetRomDir;
+   const bool sameFolder =
+      sameLocation( master.romDir(), targetRomDir ) ||
+      sameFile( master.romDir(), targetRomDir, volumeFoldsCase( targetRomDir ) );
+   plan.copyRoms = readable && writable && !sameFolder;
    const QHash<QString, int> targetKeys = romIndex( target, foldsCase );
+
+   // Limitation: the other versions of a LaunchBox master's game are not synced, as ES has no
+   // counterpart. Upgrade: sync them between two LaunchBox libraries.
+   QHash<QString, int> variants;
+   for ( int i = 0; i < target.count(); ++i ) {
+      for ( const QString& rom : target.at( i ).variantRoms )
+         variants.insert( romKey( target, rom, foldsCase ), i );
+   }
+   int withoutRom = 0;
 
    QSet<int> matched;
    QSet<QString> seen;
@@ -436,7 +586,17 @@ SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress,
 
       const QString key = romKey( master, source.physicalRomPath, foldsCase );
       const int targetIndex = targetKeys.value( key, -1 );
-      if ( const QString problem = rejection( source, seen.contains( key ), targetIndex >= 0 );
+      if ( targetIndex < 0 && !( readable && writable ) ) {
+         ++withoutRom;
+         continue;
+      }
+      if ( targetIndex < 0 && variants.contains( key ) ) {
+         plan.problems << QStringLiteral( "%1: already on the target, as another version of %2." )
+                             .arg( source.name, target.at( variants.value( key ) ).name );
+         continue;
+      }
+      if ( const QString problem = rejection( source, romLinkOf( master, source ),
+                                              seen.contains( key ), targetIndex >= 0 );
            !problem.isEmpty() ) {
          plan.problems << problem;
          continue;
@@ -452,6 +612,15 @@ SystemPlan planSystem( const SystemPair& aPair, const SyncProgress& aProgress,
       else
          ++plan.unchanged;
    }
+
+   const QString unreachable = readable ? aPair.target.romDir : aPair.source.romDir;
+   if ( withoutRom > 0 )
+      plan.problems << QStringLiteral(
+                          "%1: %2 new game(s) left out, the ROM folder of the LaunchBox "
+                          "library (%3) is not reachable here." )
+                          .arg( name )
+                          .arg( withoutRom )
+                          .arg( unreachable.isEmpty() ? QStringLiteral( "unknown" ) : unreachable );
 
    for ( int i = 0; i < target.count(); ++i ) {
       if ( !matched.contains( i ) )
@@ -534,7 +703,11 @@ SystemReport applySystem( const SystemPlan& aPlan, const SyncProgress& aProgress
       return fail( QStringLiteral( "Canceled." ) );
 
    if ( aPlan.createTarget ) {
-      if ( const Result<> made = createGamelist( aPlan.pair.target.gamelistPath ); !made )
+      const SystemEntry& created = aPlan.pair.target;
+      if ( const Result<> made =
+              createGamelist( created.gamelistPath,
+                              isLaunchBox( created ) ? launchBoxPlatform( created ) : QString() );
+           !made )
          return fail( made.error() );
    }
 

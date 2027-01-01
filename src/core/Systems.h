@@ -39,7 +39,8 @@ struct SystemEntry
    QString folderName;
    SystemKind kind = skOther;
    QString gamelistPath;
-   QString romDir;    // base of <path> and media links; empty: the gamelist's folder
+   // Base of <path> and media links; empty: the gamelist's folder. LaunchBox: only sync knows it.
+   QString romDir;
    // ES-DE: media found by the ROM's name, <image>/<video> ignored. LaunchBox: the library
    // folder, which the media links are relative to. Empty: links relative to romDir.
    QString mediaDir;
@@ -60,7 +61,8 @@ SystemEntry systemAt( const QString& aRootPath, const QString& aFolderName );
 QString romDirOf( const SystemEntry& aSystem );
 
 // An empty <gameList/>, folders included. An Error if the file already exists.
-Result<> createGamelist( const QString& aPath );
+// With aPlatform an empty LaunchBox file for that platform.
+Result<> createGamelist( const QString& aPath, const QString& aPlatform = {} );
 
 // What the user has set up: the kind of folders the tables do not know (skOther), and where
 // the ROMs of a LaunchBox library are.

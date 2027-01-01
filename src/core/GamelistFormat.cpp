@@ -61,7 +61,11 @@ QString ratingToStars( const QString& aRating )
 {
    QString rating = aRating;
    rating.replace( QLatin1Char( ',' ), QLatin1Char( '.' ) );
-   return QString::number( rating.toDouble() * 5 );
+   double value = rating.toDouble();
+   // Older scrapers stored screenscraper.fr's 0 to 20 note as it came.
+   if ( value > 1 )
+      value = qMin( value / 20, 1.0 );
+   return QString::number( value * 5 );
 }
 
 QString maxPlayersToDisplay( const QString& aValue )

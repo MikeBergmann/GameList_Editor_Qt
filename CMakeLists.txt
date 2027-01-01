@@ -211,6 +211,7 @@ add_executable( tests
    tests/tst_scrapepanel.cpp
    tests/tst_shareserver.cpp
    tests/tst_launchbox_library.cpp
+   tests/tst_launchbox_sync.cpp
    tests/tst_snapshot.cpp
    tests/tst_sync.cpp
    tests/tst_systems.cpp

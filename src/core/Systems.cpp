@@ -181,7 +181,7 @@ QString romDirOf( const SystemEntry& aSystem )
                                    : QDir( aSystem.romDir ).absolutePath();
 }
 
-Result<> createGamelist( const QString& aPath )
+Result<> createGamelist( const QString& aPath, const QString& aPlatform )
 {
    if ( QFileInfo::exists( aPath ) )
       return Error{ QStringLiteral( "%1 already exists." ).arg( aPath ) };
@@ -194,7 +194,13 @@ Result<> createGamelist( const QString& aPath )
    if ( !file.open( QIODevice::WriteOnly ) )
       return Error{ QStringLiteral( "Cannot write %1: %2" ).arg( aPath, file.errorString() ) };
 
-   file.write( "<?xml version=\"1.0\"?>\n<gameList/>\n" );
+   file.write( aPlatform.isEmpty()
+                  ? QByteArray( "<?xml version=\"1.0\"?>\n<gameList/>\n" )
+                  : QStringLiteral( "<?xml version=\"1.0\" standalone=\"yes\"?>\n<LaunchBox>\n"
+                                    "  <Platform>\n    <Name>%1</Name>\n  </Platform>\n"
+                                    "</LaunchBox>" )
+                       .arg( aPlatform.toHtmlEscaped() )
+                       .toUtf8() );
    if ( !file.commit() )
       return Error{ QStringLiteral( "Cannot write %1: %2" ).arg( aPath, file.errorString() ) };
    return {};
