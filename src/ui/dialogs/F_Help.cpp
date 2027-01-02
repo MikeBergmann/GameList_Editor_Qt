@@ -104,6 +104,8 @@ const char* const Cst_HelpHtml =
    "<li><b>Copied:</b> the ROMs (when the target's ROM folder is another folder), name, genre, "
    "rating, players, developer, publisher, release date, description, region, cover and "
    "video.</li>"
+   "<li><b>Empty on the master:</b> the target keeps what it has, so clearing a field is not "
+   "synced.</li>"
    "<li><b>Kept per device:</b> favorites, hidden, kid game, play count and last played. Games "
    "only on the target are listed and kept, never removed.</li>"
    "<li><b>Listed as problems:</b> absolute ROM paths (games match by ROM path), folder ROMs "

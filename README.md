@@ -246,7 +246,7 @@ Actions → Sync to other folder... copies the open folder into another folder, 
 
 Systems pair by folder name, or by type (`megadrive` and `genesis` are two types and are not paired). A progress bar shows the analysis (cancel at any time). A review lists each system's counts, problems, and how many games only the target has; a Details button per system lists every game and what would change before anything is written. An absolute `<path>` (RetroPie) or a folder ROM cannot be matched safely, so I list it as a problem (I do not guess).
 
-Only fields that describe the game are copied. Favorite, hidden, kid game, play count, etc. belong to a device and are untouched.
+Only fields that describe the game are copied. Favorite, hidden, kid game, play count, etc. belong to a device and are untouched. A field that is empty on the master keeps its value on the target, so clearing a field is not synced.
 
 Media is copied byte for byte, not converted, because a second sync would see every converted cover as changed. Only when the target is ES-DE and cannot read the picture's format is the cover converted to PNG, and only if the target has no cover yet.
 

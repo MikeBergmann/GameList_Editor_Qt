@@ -120,6 +120,26 @@ TEST( SyncPlan, OnlyTheSyncedFieldsCountAndPerDeviceFlagsAreIgnored )
    EXPECT_EQ( changed.fields, GameFieldSet( gfGenre ) );
 }
 
+TEST( SyncPlan, AFieldTheMasterLeavesEmptyKeepsItsValueOnTheTarget )
+{
+   Roots roots;
+   putSystem( roots.master(), "snes",
+              game( "Sonic.zip", "Sonic", "<desc>New</desc><developer></developer>" ),
+              { "Sonic.zip" } );
+   putSystem( roots.target(), "snes",
+              game( "Sonic.zip", "Sonic",
+                    "<desc>Old</desc><developer>Sega</developer><publisher>Sega</publisher>"
+                    "<genre>Platform</genre><rating>0.8</rating><players>1-2</players>"
+                    "<releasedate>19910623T000000</releasedate><region>us</region>" ),
+              { "Sonic.zip" } );
+
+   const SyncPlan plan = roots.plan();
+
+   ASSERT_EQ( plan.systems.size(), 1 );
+   ASSERT_EQ( plan.systems.first().games.size(), 1 );
+   EXPECT_EQ( plan.systems.first().games.first().fields, GameFieldSet( gfDescription ) );
+}
+
 TEST( SyncPlan, AFlagOnlyDifferenceIsNothingToDo )
 {
    Roots roots;

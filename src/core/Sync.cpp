@@ -86,8 +86,8 @@ bool sameGenre( const QString& aTarget, const QString& aGamelist, const QString&
                        [&]( const QString& aGenre ) { return known.contains( aGenre ); } );
 }
 
-// The fields that differ by more than what one of the two layouts cannot store: "1-4" players
-// is 4 in LaunchBox, and syncing that back must not cost the 1.
+// Not what the master leaves empty, nor what only one layout cannot store: "1-4" players is 4
+// in LaunchBox, and syncing that back must not cost the 1.
 GameFieldSet differingFields( const Game& aTarget, const GameFields& aSource,
                               SystemLayout aSourceLayout, SystemLayout aTargetLayout )
 {
@@ -99,8 +99,8 @@ GameFieldSet differingFields( const Game& aTarget, const GameFields& aSource,
          continue;
       const QString& from = aSource.*text.value;
       const QString& to = target.*text.value;
-      if ( asStored( aTargetLayout, text.field, from ) == to ||
-           asStored( aSourceLayout, text.field, to ) == from )
+      const QString stored = asStored( aTargetLayout, text.field, from );
+      if ( stored.isEmpty() || stored == to || asStored( aSourceLayout, text.field, to ) == from )
          fields &= ~text.field;
    }
    const bool toLaunchBox = aTargetLayout == SystemLayout::LaunchBox;
