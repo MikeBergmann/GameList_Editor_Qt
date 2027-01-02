@@ -37,7 +37,8 @@ const char* const Cst_HelpHtml =
    "and <code>Images</code>). The title bar then reads LaunchBox. <b>Close LaunchBox before you "
    "edit:</b> end it in the system settings, leaving the app is not enough. It has no Kid Game "
    "field. Sharing it on the network does not work yet, and LaunchBox for Windows is not "
-   "supported.</p>"
+   "supported. <b>Actions, System, Link to LaunchBox database</b> connects games to LaunchBox's "
+   "own database, so that LaunchBox can download logos and other media.</p>"
 
    "<h3><a name=\"editing\">Editing games</a></h3>"
    "<ul>"

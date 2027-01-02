@@ -6,6 +6,7 @@
 #include "F_Sync.h"
 #include "Gamelist.h"
 #include "LaunchBoxLibrary.h"
+#include "LaunchBoxLink.h"
 #include "MediaOps.h"
 #include "PathUtil.h"
 #include "ShareClient.h"
@@ -178,6 +179,50 @@ ViewUpdate shrinkLargeImages( QWidget* aParent, Gamelist& aGamelist )
    QMessageBox::information( aParent, QStringLiteral( "GameList Editor Qt" ), text );
 
    // The links are unchanged, but the editor may be showing a picture that just changed.
+   return ViewUpdate::Refresh;
+}
+
+ViewUpdate linkToDatabase( QWidget* aParent, Gamelist& aGamelist )
+{
+   const QString title = QStringLiteral( "GameList Editor Qt" );
+   const Result<DatabaseSearch> search = databaseSearch( aGamelist );
+   if ( !search ) {
+      QMessageBox::information( aParent, title, search.error() );
+      return ViewUpdate::None;
+   }
+
+   const int total = static_cast<int>( search.value().games.size() );
+   bool canceled = false;
+   Result<DatabaseLinks> found = DatabaseLinks();
+   runWorker( aParent, QStringLiteral( "Searching the LaunchBox database" ), 0,
+              [&]( const SyncProgress& aProgress ) {
+                 found = findDatabaseLinks( search.value(), [&]( int aDone ) {
+                    canceled = !aProgress(
+                       QStringLiteral( "Game %1 of %2" ).arg( aDone + 1 ).arg( total ) );
+                    return !canceled;
+                 } );
+              } );
+   if ( canceled )
+      return ViewUpdate::None;
+   if ( !found ) {
+      QMessageBox::warning( aParent, title, found.error() );
+      return ViewUpdate::None;
+   }
+   if ( found.value().links.isEmpty() ) {
+      QMessageBox::information( aParent, title, databaseLinkNothing( found.value() ) );
+      return ViewUpdate::None;
+   }
+
+   const QVector<DatabaseLink> chosen = Frm_LinkMedia( aParent ).ExecuteDatabase( found.value() );
+   if ( chosen.isEmpty() )
+      return ViewUpdate::None;
+   const Result<int> linked = setDatabaseLinks( aGamelist, chosen );
+   if ( !linked ) {
+      QMessageBox::warning( aParent, title, linked.error() );
+      return ViewUpdate::None;
+   }
+   QMessageBox::information( aParent, title,
+                             QStringLiteral( "%1 game(s) linked." ).arg( linked.value() ) );
    return ViewUpdate::Refresh;
 }
 

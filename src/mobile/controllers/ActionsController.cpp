@@ -33,9 +33,16 @@ QString sizeText( qint64 aBytes )
    return QLocale().formattedDataSize( aBytes, 1, QLocale::DataSizeTraditionalFormat );
 }
 
+QVariantMap item( const QString& aText, bool aEnabled, bool aTicked )
+{
+   return { { QStringLiteral( "text" ), aText },
+            { QStringLiteral( "enabled" ), aEnabled },
+            { QStringLiteral( "ticked" ), aTicked } };
+}
+
 QVariantMap item( const QString& aText, bool aEnabled = true )
 {
-   return { { QStringLiteral( "text" ), aText }, { QStringLiteral( "enabled" ), aEnabled } };
+   return item( aText, aEnabled, aEnabled );
 }
 
 }  // namespace
@@ -74,6 +81,7 @@ void ActionsController::clearItems()
    FRenames.clear();
    FImages.clear();
    FIndexes.clear();
+   FDatabase = DatabaseLinks();
    FItems.clear();
    emit itemsChanged();
 }
@@ -142,6 +150,10 @@ void ActionsController::fillItems()
          for ( const QString& path : std::as_const( FPaths ) )
             FItems.append( item( QFileInfo( path ).fileName() ) );
          break;
+      case LinkDatabase:
+         for ( const DatabaseLink& link : std::as_const( FDatabase.links ) )
+            FItems.append( item( link.text, true, link.sure ) );
+         break;
       case DeleteOrphans:
       case DeleteDuplicates:
          FIndexes = FAction == DeleteOrphans ? orphanIndexes( list ) : duplicateIndexes( list );
@@ -168,7 +180,7 @@ bool ActionsController::find( int aAction, double aValue )
       fail( QStringLiteral( "No system is loaded." ) );
       return false;
    }
-   if ( aAction < AddRoms || aAction > CleanBackups ) {
+   if ( aAction < AddRoms || aAction > LinkDatabase ) {
       clearItems();
       fail( QStringLiteral( "Unknown action." ) );
       return false;
@@ -182,6 +194,17 @@ bool ActionsController::find( int aAction, double aValue )
          fail( notice );
          return false;
       }
+   }
+
+   if ( FAction == LinkDatabase ) {
+      const Result<DatabaseSearch> search = databaseSearch( *list );
+      clearItems();
+      if ( !search ) {
+         fail( search.error() );
+         return false;
+      }
+      searchDatabase( search.value() );
+      return true;
    }
 
    const QString removeNote =
@@ -227,6 +250,7 @@ bool ActionsController::find( int aAction, double aValue )
          FApplyLabel = QStringLiteral( "Shrink" );
          FEmptyText = QStringLiteral( "No picture is over that size." );
          break;
+      case LinkDatabase: break;
       case CleanBackups:
          FKeep = std::max( 0, qRound( aValue ) );
          FTitle = QStringLiteral( "Clean up backups" );
@@ -352,6 +376,19 @@ void ActionsController::apply( const QVariantList& aRows )
          applyShrink( chosen );
          return;
       }
+      case LinkDatabase: {
+         QVector<DatabaseLink> chosen;
+         for ( const int at : rows )
+            chosen.append( FDatabase.links.at( at ) );
+         const Result<int> linked = setDatabaseLinks( *list, chosen );
+         if ( !linked ) {
+            done( false, linked.error() );
+            return;
+         }
+         redraw();
+         done( true, QStringLiteral( "%1 game(s) linked." ).arg( linked.value() ) );
+         return;
+      }
       case CleanBackups: {
          int removed = 0;
          QStringList stuck;
@@ -413,14 +450,80 @@ bool ActionsController::exportList()
    return true;
 }
 
-// shrinkImages only touches picture files, never the Gamelist, so it can run on a worker.
-void ActionsController::applyShrink( const QVector<OversizedImage>& aChosen )
+void ActionsController::startWork( int aTotal )
 {
    FBusy = true;
    FCancel = false;
    FProgress = 0;
-   FTotal = static_cast<int>( aChosen.size() );
+   FTotal = aTotal;
    emit busyChanged();
+}
+
+void ActionsController::endWork()
+{
+   FThread = nullptr;
+   FBusy = false;
+   FProgress = FTotal;
+   emit busyChanged();
+}
+
+void ActionsController::reportProgress( int aDone )
+{
+   QMetaObject::invokeMethod(
+      this,
+      [this, aDone] {
+         FProgress = aDone;
+         emit busyChanged();
+      },
+      Qt::QueuedConnection );
+}
+
+void ActionsController::searchDatabase( const DatabaseSearch& aSearch )
+{
+   FTitle = QStringLiteral( "Link to LaunchBox database" );
+   FIntro = QStringLiteral( "Searching the LaunchBox database." );
+   FApplyLabel = QStringLiteral( "Link" );
+   startWork( static_cast<int>( aSearch.games.size() ) );
+   emit itemsChanged();
+
+   const auto found = std::make_shared<Result<DatabaseLinks>>( DatabaseLinks() );
+   FThread = runOnWorker(
+      this,
+      [this, aSearch, found] {
+         int last = -1;
+         *found = findDatabaseLinks( aSearch, [this, &last]( int aDone ) {
+            // While the file is read, this runs for every record with the same number.
+            if ( aDone != last )
+               reportProgress( aDone );
+            last = aDone;
+            return !FCancel.load();
+         } );
+      },
+      [this, found] {
+         endWork();
+         // The Back key can have led to a system that failed to load.
+         if ( !FLibrary->gamelist() )
+            return;
+         if ( FCancel || !*found || found->value().links.isEmpty() ) {
+            const bool ok = FCancel || *found;
+            if ( !ok )
+               fail( found->error() );
+            else
+               succeed( FCancel ? QStringLiteral( "Canceled." )
+                                : databaseLinkNothing( found->value() ) );
+            emit finished( ok );
+            return;
+         }
+         FDatabase = found->value();
+         FIntro = databaseLinkIntro( FDatabase.notFound );
+         fillItems();
+      } );
+}
+
+// shrinkImages only touches picture files, never the Gamelist, so it can run on a worker.
+void ActionsController::applyShrink( const QVector<OversizedImage>& aChosen )
+{
+   startWork( static_cast<int>( aChosen.size() ) );
 
    const qint64 maxBytes = FMaxBytes;
    const auto report = std::make_shared<ShrinkReport>();
@@ -428,22 +531,12 @@ void ActionsController::applyShrink( const QVector<OversizedImage>& aChosen )
       this,
       [this, aChosen, maxBytes, report] {
          *report = shrinkImages( aChosen, maxBytes, [this]( int aDone ) {
-            QMetaObject::invokeMethod(
-               this,
-               [this, aDone] {
-                  FProgress = aDone;
-                  emit busyChanged();
-               },
-               Qt::QueuedConnection );
+            reportProgress( aDone );
             return !FCancel.load();
          } );
       },
       [this, report] {
-         FThread = nullptr;
-         FBusy = false;
-         FProgress = FTotal;
-         emit busyChanged();
-
+         endWork();
          QString text = QStringLiteral( "%1 picture(s) shrunk, %2 saved." )
                            .arg( report->shrunk )
                            .arg( sizeText( report->saved ) );

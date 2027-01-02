@@ -2,6 +2,7 @@
 
 #include "Gamelist.h"
 #include "ImageOps.h"
+#include "LaunchBoxLink.h"
 
 #include <QObject>
 #include <QStringList>
@@ -41,7 +42,8 @@ public:
       ShrinkImages,
       DeleteOrphans,
       DeleteDuplicates,
-      CleanBackups
+      CleanBackups,
+      LinkDatabase
    };
    Q_ENUM( Action )
 
@@ -55,7 +57,7 @@ public:
    const QString& applyLabel() const { return FApplyLabel; }
    // What to tell the user when find() succeeded with nothing to review.
    const QString& emptyText() const { return FEmptyText; }
-   // One map per candidate: text, enabled. A disabled row is shown unticked and cannot be applied.
+   // One map per candidate: text, enabled, ticked (at first). A disabled row cannot be applied.
    const QVariantList& items() const { return FItems; }
    // A checkbox the review page offers above the list; empty for none.
    const QString& choiceLabel() const { return FChoiceLabel; }
@@ -72,13 +74,15 @@ public:
    // Fills items(). False (with error()) when no system is loaded or the action has no use here
    // (linking and renaming under ES-DE); an empty list is a success. aMegabytes is the size limit
    // of ShrinkImages, and how many of the newest backups CleanBackups keeps; the others ignore it.
-   // Limitation: scans on the UI thread. Upgrade: a worker plus a busy flag.
+   // LinkDatabase searches on a worker: items() follow when busy ends, or finished() with the
+   // reason there are none.
+   // Limitation: the others scan on the UI thread. Upgrade: the same worker.
    Q_INVOKABLE bool find( int aAction, double aValue = 1.0 );
    // Writes the candidates at aRows (indices into items()), then updates the games list.
    // finished() follows, at once except for ShrinkImages, which runs on a worker.
    // Limitation: only the shrink is off the UI thread; renaming many files on a slow card blocks.
    Q_INVOKABLE void apply( const QVariantList& aRows );
-   // Stops ShrinkImages before the next picture.
+   // Stops ShrinkImages before the next picture, and the search of LinkDatabase.
    Q_INVOKABLE void cancel() { FCancel = true; }
    // Writes the games the list shows now, one name per line, to <ROM folder>/<system>.txt.
    // The outcome is in report() or error(); needs the GamesController given to the constructor.
@@ -96,6 +100,11 @@ private:
    void clearItems();
    void fillItems();
    void applyShrink( const QVector<OversizedImage>& aChosen );
+   void searchDatabase( const DatabaseSearch& aSearch );
+   void startWork( int aTotal );
+   void endWork();
+   // For a worker to call.
+   void reportProgress( int aDone );
    // The games were added or removed: the list is reloaded so the games model resets.
    bool reloadSystem();
    void redraw();
@@ -115,6 +124,7 @@ private:
    QVector<MediaRename> FRenames;
    QVector<OversizedImage> FImages;
    QVector<int> FIndexes;
+   DatabaseLinks FDatabase;
    qint64 FMaxBytes = 0;
    int FKeep = 0;
 

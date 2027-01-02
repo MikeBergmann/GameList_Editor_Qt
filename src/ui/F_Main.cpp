@@ -117,6 +117,9 @@ void Frm_Editor::buildMenu()
    addSystemAction( QStringLiteral( "Rename media after ROMs..." ),
                     command( &renameMediaAfterRoms ) );
    addSystemAction( QStringLiteral( "Shrink large pictures..." ), command( &shrinkLargeImages ) );
+   addSystemAction( QStringLiteral( "Link to LaunchBox database..." ), command( &linkToDatabase ) )
+      ->setToolTip( QStringLiteral(
+         "LaunchBox libraries only: lets LaunchBox download more media, such as logos" ) );
    addSystemAction( QStringLiteral( "Set system type..." ), &Frm_Editor::setSystemType );
    system->addSeparator();
    addSystemAction( QStringLiteral( "Delete orphans from gamelist..." ), command( &deleteOrphans ) )
