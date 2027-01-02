@@ -1,5 +1,7 @@
 #include "ShareServer.h"
 
+#include "LaunchBoxLibrary.h"
+
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -9,8 +11,10 @@
 #include <QRandomGenerator>
 #include <QTcpSocket>
 #include <QTimer>
+#include <QUrl>
+#include <QUrlQuery>
 
-#include <memory>
+#include <algorithm>
 
 namespace {
 
@@ -97,6 +101,8 @@ Result<quint16> ShareServer::start( const QHostAddress& aAddress, quint16 aPort 
    FCode = makeCode();
    FWrongCodes = 0;
    FSlots = QVector<Slot>( FSystems.size() );
+   FLibrary = std::make_shared<Library>();
+   FLibrary->systems = FSystems;
    return FServer.serverPort();
 }
 
@@ -176,6 +182,16 @@ void ShareServer::handle( QTcpSocket* aSocket, const QByteArray& aHead )
    const QByteArray target = request.at( 1 ).split( '?' ).first();
    const QList<QByteArray> parts = target.split( '/' );  // "", "systems", ...
    if ( parts.size() == 2 && parts.at( 1 ) == "systems" ) {
+      const QUrlQuery query( QUrl::fromEncoded( request.at( 1 ) ) );
+      const bool launchBox =
+         std::any_of( FSystems.cbegin(), FSystems.cend(), []( const SystemEntry& aSystem ) {
+            return aSystem.layout == SystemLayout::LaunchBox;
+         } );
+      if ( launchBox && query.queryItemValue( QStringLiteral( "version" ) ).toInt() < 2 )
+         return reply( aSocket, 409,
+                       "This is a LaunchBox library, which needs a newer GameList Editor Qt on "
+                       "the receiving device." );
+
       QJsonArray list;
       for ( const SystemEntry& system : std::as_const( FSystems ) ) {
          list.append(
@@ -216,10 +232,11 @@ void ShareServer::whenReady( int aSystem, const std::function<void()>& aDone )
 
    // Hashing a library takes seconds; the event loop (and on Android the UI) must not wait.
    const auto result = std::make_shared<Result<SystemSnapshot>>( Error{ QString() } );
-   const SystemEntry entry = FSystems.at( aSystem );
    const auto keepGoing = [this] { return !FStopping.load(); };
-   QThread* thread = QThread::create(
-      [entry, result, keepGoing] { *result = buildSnapshot( entry, false, keepGoing ); } );
+   QThread* thread = QThread::create( [library = FLibrary, aSystem, result, keepGoing] {
+      std::call_once( library->once, [&library] { setLaunchBoxRomDirs( library->systems ); } );
+      *result = buildSnapshot( library->systems.at( aSystem ), false, keepGoing );
+   } );
    FThreads.append( thread );
    const int generation = FGeneration;
    connect( thread, &QThread::finished, this, [this, aSystem, result, thread, generation] {
@@ -267,7 +284,8 @@ void ShareServer::serveFile( QTcpSocket* aSocket, int aSystem, int aFile )
       if ( !slot.snapshot )
          return reply( socket, 500, slot.error.toUtf8() );
 
-      const QString path = snapshotFilePath( FSystems.at( aSystem ), *slot.snapshot, aFile );
+      const QString path =
+         snapshotFilePath( FLibrary->systems.at( aSystem ), *slot.snapshot, aFile );
       if ( path.isEmpty() )
          return reply( socket, 404, "Not found." );
 

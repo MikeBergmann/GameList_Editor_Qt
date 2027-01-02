@@ -24,7 +24,7 @@ TEST( Snapshot, ListsTheFilesTheGamelistResolvesTo )
    const SystemSnapshot& snapshot = built.value();
 
    EXPECT_EQ( snapshot.gamelist, Cst_Gamelist );
-   EXPECT_FALSE( snapshot.esde );
+   EXPECT_EQ( snapshot.layout, SystemLayout::Legacy );
    ASSERT_NE( find( snapshot, QStringLiteral( "Sonic.zip" ) ), nullptr );
    EXPECT_EQ( find( snapshot, QStringLiteral( "Sonic.zip" ) )->kind, SnapshotFile::Rom );
    EXPECT_EQ( find( snapshot, QStringLiteral( "Sonic.zip" ) )->size, 3 );
@@ -98,3 +98,16 @@ TEST( Snapshot, AnOutOfRangeKindBecomesOther )
 }
 
 }  // namespace
+
+TEST( Snapshot, ReadsTheLayoutOfAnOlderSenderAndRefusesAnUnknownOne )
+{
+   const QByteArray rest = R"("folder":"gb","gamelist":"<gameList/>","files":[]})";
+   const auto layoutOf = [&]( const QByteArray& aFields ) {
+      const Result<SystemSnapshot> snapshot = SystemSnapshot::fromJson( '{' + aFields + rest );
+      EXPECT_TRUE( snapshot ) << snapshot.error().toStdString();
+      return snapshot ? snapshot.value().layout : SystemLayout::LaunchBox;
+   };
+   EXPECT_EQ( layoutOf( R"("esde":true,)" ), SystemLayout::Esde );
+   EXPECT_EQ( layoutOf( R"("esde":false,)" ), SystemLayout::Legacy );
+   EXPECT_FALSE( SystemSnapshot::fromJson( R"({"layout":9,)" + rest ) );
+}

@@ -28,11 +28,10 @@ ShareClient::ShareClient( QString aHost, quint16 aPort, QString aPairingCode )
 Result<QByteArray> ShareClient::get( const QString& aPath, const QString& aSinkPath,
                                      qint64 aExpectedSize ) const
 {
-   QUrl url;
+   QUrl url( aPath );
    url.setScheme( QStringLiteral( "http" ) );
    url.setHost( FHost );
    url.setPort( FPort );
-   url.setPath( aPath );
 
    QNetworkAccessManager manager;
    manager.setProxy( QNetworkProxy::NoProxy );
@@ -103,7 +102,7 @@ Result<QByteArray> ShareClient::get( const QString& aPath, const QString& aSinkP
 
 Result<QVector<ShareClient::RemoteSystem>> ShareClient::systems() const
 {
-   const Result<QByteArray> answer = get( QStringLiteral( "/systems" ) );
+   const Result<QByteArray> answer = get( QStringLiteral( "/systems?version=2" ) );
    if ( !answer )
       return answer;
 
@@ -120,9 +119,8 @@ Result<QVector<ShareClient::RemoteSystem>> ShareClient::systems() const
       if ( !isSafeFolderName( folder ) )
          return Error{ QStringLiteral(
             "The host sent a system folder that is not a plain folder name." ) };
-      systems.append(
-         { folder, systemKindFromIndex( object.value( QStringLiteral( "kind" ) ).toInt( skOther ) ),
-           object.value( QStringLiteral( "esde" ) ).toBool() } );
+      systems.append( { folder, systemKindFromIndex(
+                                   object.value( QStringLiteral( "kind" ) ).toInt( skOther ) ) } );
    }
    return systems;
 }

@@ -50,6 +50,10 @@ void cleanUpBackups( QWidget* aParent, const Gamelist& aGamelist );
 // Writes aNames, one per line, to a file the user picks. Touches no game, like cleanUpBackups.
 void exportGamesList( QWidget* aParent, const Gamelist& aGamelist, const QStringList& aNames );
 
+// A LaunchBox library names its ROMs by the device's paths. Asks where that folder is here,
+// unless it is known or the library is not LaunchBox.
+void askForRomFolder( QWidget* aParent, const QString& aRoot );
+
 // Reviews, then syncs the systems under aMasterRoot into a root the user picks. Reads the
 // master's files from disk, so the caller guards unsaved edits first.
 void syncToOtherFolder( QWidget* aParent, const QString& aMasterRoot );

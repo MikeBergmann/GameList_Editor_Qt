@@ -28,6 +28,11 @@ if( GIT_FOUND )
       OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET )
    if( _rc EQUAL 0 )
       set( GLE_VERSION "${_ver}" )
+      # Only for the About page: installers and packages need the bare version.
+      execute_process( COMMAND "${GIT_EXECUTABLE}" log -1 "--format= (%cd)" --date=short
+         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+         OUTPUT_VARIABLE GLE_COMMIT_DATE
+         OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET )
    else()
       execute_process( COMMAND "${GIT_EXECUTABLE}" describe --always --dirty
          WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -187,7 +192,7 @@ add_executable( GameListEditor WIN32
    Resources/assets.qrc
 )
 target_link_libraries( GameListEditor PRIVATE gle_ui )
-target_compile_definitions( GameListEditor PRIVATE GLE_VERSION="${GLE_VERSION}" )
+target_compile_definitions( GameListEditor PRIVATE GLE_VERSION="${GLE_VERSION}${GLE_COMMIT_DATE}" )
 
 add_executable( tests
    tests/main.cpp

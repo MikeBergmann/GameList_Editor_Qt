@@ -366,8 +366,8 @@ void showSyncReport( QWidget* aParent, const SyncReport& aReport )
    box.exec();
 }
 
-// A LaunchBox library names its ROMs by the device's paths. Asks where that folder is here,
-// unless it is known or the library is not LaunchBox.
+}  // namespace
+
 void askForRomFolder( QWidget* aParent, const QString& aRoot )
 {
    QVector<SystemEntry> systems = scanSystems( aRoot );
@@ -399,8 +399,6 @@ void askForRomFolder( QWidget* aParent, const QString& aRoot )
    if ( !local.isEmpty() )
       setPathMapping( aRoot, { device, local } );
 }
-
-}  // namespace
 
 void syncToOtherFolder( QWidget* aParent, const QString& aMasterRoot )
 {

@@ -107,6 +107,8 @@ QString setLaunchBoxRomDirs( QVector<SystemEntry>& aSystems )
       if ( device.startsWith( prefix ) )
          device = prefix + device.mid( prefix.size() ).section( QLatin1Char( '/' ), 0, 0 );
       SystemEntry& system = aSystems[folder.key()];
+      if ( !system.romDir.isEmpty() )
+         continue;
       system.romDir = mapDevicePath( system.romMap, device + QLatin1Char( '/' ) );
       system.romDir.chop( 1 );
    }

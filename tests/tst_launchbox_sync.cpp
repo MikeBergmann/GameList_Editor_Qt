@@ -336,6 +336,19 @@ TEST_F( LaunchBoxSync, ASnapshotFromAnotherDeviceGoesIntoALibrary )
    EXPECT_TRUE( QFileInfo::exists( card + QStringLiteral( "/gb/A.gb" ) ) );
 }
 
+TEST_F( LaunchBoxSync, AMasterWithoutARatingKeepsTheStars )
+{
+   putFolder( es, "gb", esGame( "Zero.gb", "Zero", "<rating>0</rating>" ) );
+   writeFile( es + QStringLiteral( "/gb/Zero.gb" ), "rom" );
+   putPlatform( lb, "Nintendo Game Boy",
+                lbGame( "gb/Zero.gb", "Zero", "<StarRatingFloat>4</StarRatingFloat>" ) );
+
+   sync( es, lb );
+
+   EXPECT_EQ( open( systems( lb ).first() ).at( 0 ).rating, QStringLiteral( "0.8" ) )
+      << "LaunchBox stores 0 as no rating";
+}
+
 TEST_F( LaunchBoxSync, GenresBecomeLaunchBoxsAndRicherOnesStay )
 {
    const auto genre = []( const QByteArray& aText ) { return "<genre>" + aText + "</genre>"; };

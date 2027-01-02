@@ -444,11 +444,6 @@ TEST_F( LaunchBoxLibrary, AddingRomsSkipsTheVariantsOfAGame )
               QStringList( dir.filePath( QStringLiteral( "roms/gb/New.gb" ) ) ) );
 }
 
-TEST_F( LaunchBoxLibrary, SharingSaysItCannotDoItYet )
-{
-   EXPECT_FALSE( buildSnapshot( systems().at( 0 ), false, {} ) );
-}
-
 TEST( LaunchBoxFormat, ValuesAreWrittenTheWayLaunchBoxStoresThem )
 {
    const auto stored = []( GameField aField, const char* aShown ) {
