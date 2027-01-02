@@ -42,7 +42,7 @@ Details about the other tools come from their own descriptions, as of January 20
 
 [GameList Editor](https://github.com/andresdelcampo/GameList_Editor) is where this port comes from, so editing, filtering, and batch editing will look familiar.
 
-- **New here:** it runs natively on Linux and Android, not only on Windows. It also opens ES-DE and LaunchBox for Android libraries, syncs to another folder or over the network, scrapes from LaunchBox as a second source, and has clean-up actions such as linking, renaming, and shrinking media.
+- **New here:** My tool runs natively on Linux and Android, not only on Windows. It also opens ES-DE and LaunchBox for Android libraries, syncs to another folder or over the network, scrapes from LaunchBox as a second source, and has clean-up actions such as linking, renaming, and shrinking media.
 - **Only in the original:** SSH access to a Raspberry Pi, a translated user interface, and themes.
 
 ### Gamelist Manager
@@ -50,7 +50,7 @@ Details about the other tools come from their own descriptions, as of January 20
 [Gamelist Manager](https://github.com/RobG66/Gamelist-Manager) by RobG66 is an actively developed desktop application for Windows and Linux, made for Batocera, RetroBat, and ES-DE.
 
 - **It is the better choice for:** scraping many games at once from ScreenScraper, EmuMovies, and ArcadeDB with more than 15 media types, find and replace across all fields, editing images, comparing your set with DAT files, and controlling a Batocera machine remotely.
-- **It is different here:** there is an Android app, so you can edit directly on the handheld with touch or gamepad. LaunchBox for Android libraries are supported, and you can sync between ES, ES-DE, and LaunchBox, with a review before anything is written.
+- **What I do differently:** I have an Android app, so you can edit directly on the handheld with touch or gamepad. LaunchBox for Android libraries are supported, and you can sync between ES, ES-DE, and LaunchBox, with a review before anything is written.
 
 ### Mass scrapers
 
