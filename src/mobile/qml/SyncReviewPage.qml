@@ -168,7 +168,7 @@ Page {
       Label {
          Layout.fillWidth: true
          padding: 8
-         text: "Stop EmulationStation on this device first: it rewrites its gamelists on exit. Games only here are kept; favorites and play counts stay per device.\n" + sync.notes
+         text: "Stop EmulationStation or LaunchBox on this device first: they rewrite their game lists. Games only here are kept; favorites and play counts stay per device.\n" + sync.notes
          wrapMode: Text.Wrap
          font.pixelSize: 13
          opacity: 0.8
