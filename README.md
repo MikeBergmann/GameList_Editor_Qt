@@ -147,12 +147,15 @@ cmake --build build-android
 - [x] Windows build
 - [x] Actions → System: delete orphans, delete duplicates (first entry of a ROM stays), export the list to a txt file (what the list currently shows)
 - [x] Actions → Selection: add to or remove from Favorites and Hidden, and the Advanced name editor (trim, case, prefix/suffix on every selected game)
-- [x] ES-DE folders (see below)
-- [x] Sync to another folder, ES-DE or legacy in either direction (see below)
+- [x] ES-DE folders (see [ES-DE](#es-de))
+- [x] LaunchBox for Android libraries (see [LaunchBox for Android](#launchbox-for-android))
+- [x] Sync to another folder: ES-DE, LaunchBox, or legacy, in either direction (see [Sync](#sync))
 - [x] Sync from another device over the local network, desktop and Android (see [Network sync](#network-sync))
 - [x] Android version, early (see below)
 
-## LaunchBox
+## Scraping from LaunchBox
+
+This is about LaunchBox as a source of game data, for any kind of folder. To edit a LaunchBox library, see [LaunchBox for Android](#launchbox-for-android).
 
 Scraping from LaunchBox works offline against a LaunchBox metadata dump. Pick LaunchBox as the source and press **Refresh LaunchBox DB** once to download it into the app's cache (several hundred MB unpacked); pressing it again only downloads when the dump has changed. The first scrape for each platform builds an index, which takes a while. Unlike screenscraper.fr it gives no video and has no CRC lookup.
 
@@ -174,11 +177,44 @@ The ROM folder used is `ROMDirectory` from `es_settings.xml`, else the `ROMs` fo
 
 Current limitation: A scraped picture is saved as the cover, no matter which type you pick.
 
+## LaunchBox for Android
+
+Choose the LaunchBox folder (the one holding `Data` and `Images`) instead of a ROM folder, either on the device or a copy of it on your PC:
+
+```
+LaunchBox/
+├── Data/Platforms/Nintendo Game Boy.xml
+├── Images/Nintendo Game Boy/...
+└── Videos/Nintendo Game Boy/...
+```
+
+The title bar then reads "GameList Editor Qt - LaunchBox". Each platform file is one system. Editing, filtering, scraping, and both kinds of sync work as for the other layouts.
+
+> [!IMPORTANT]
+> Close LaunchBox before you edit or sync its library: use **Force stop** in the Android system settings; leaving the app is not enough. LaunchBox rewrites its platform files and would overwrite your changes.
+
+Two more entries under Actions help LaunchBox find its own media. Both show a review first:
+
+- **Link to LaunchBox database** connects games to LaunchBox's database, so that LaunchBox can download logos and other media by itself. Uncertain matches are not ticked.
+- **Use LaunchBox genres** turns genres such as "Plattform" into LaunchBox's own names, because it has category pictures only for those. Scraping and syncing into LaunchBox do the same.
+
+What is different:
+
+- ROM paths are absolute and belong to the device (`/storage/.../ROMs/gb/Game.gb`). When you work on a copy, the desktop app asks once, at the first sync or share, where that folder is on your PC.
+- New media is named after the game's title, like LaunchBox does, so Rename media does nothing here.
+- There is no Kid Game field.
+- The Android and Windows platforms are not listed because they have no ROMs.
+
+Current limitations:
+
+- LaunchBox for Windows is not supported.
+- I tried it with LaunchBox 1.23 on a Retroid Pocket 5 only. I did not test how it behaves with LaunchBox's cloud sync, so keep a copy of `Data/Platforms` if you use that.
+
 ## Sync
 
 ### Folder Sync
 
-Actions → Sync to other folder... copies the open folder into another folder, one way. Either side can be ES-DE or a legacy layout. Two-way merge is not planned: I don’t want to design rules for which side wins per field, and I assume the library is the user’s only copy, so I do not want to delete.
+Actions → Sync to other folder... copies the open folder into another folder, one way. Either side can be ES-DE, LaunchBox, or a legacy layout. Two-way merge is not planned: I don’t want to design rules for which side wins per field, and I assume the library is the user’s only copy, so I do not want to delete.
 
 Systems pair by folder name, or by type (`megadrive` and `genesis` are two types and are not paired). A progress bar shows the analysis (cancel at any time). A review lists each system's counts, problems, and how many games only the target has; a Details button per system lists every game and what would change before anything is written. An absolute `<path>` (RetroPie) or a folder ROM cannot be matched safely, so I list it as a problem (I do not guess).
 
@@ -188,7 +224,9 @@ Media is copied byte for byte, not converted, because a second sync would see ev
 
 Pitfalls:
 
-- Stop EmulationStation on the target first: it rewrites its gamelists on exit.
+- Stop EmulationStation or LaunchBox on the target first: they rewrite their game lists.
+- LaunchBox has one platform where EmulationStation may have several systems (`mame` and `fba` are both Arcade). Only one of them is synced; the other is listed as a problem.
+- Regions are not synced between LaunchBox and the other layouts, and neither are the additional versions of a LaunchBox game.
 - Folder ROMs (ScummVM and the like) are not synced: they are listed, and their ROM folder is not copied. Fields and media of a folder ROM that the target already lists are still updated.
 - Android over MTP is not a file path on Windows: use a card reader, a share, a local copy, or [Network sync](#network-sync). ES-DE on Android often keeps app data in internal storage and ROMs on the SD card; both must be reachable from the PC.
 - Screenshots, marquees, and other ES-DE media types aren't synced yet.
@@ -218,7 +256,8 @@ Some technical notes:
 - Sharing devices are found by UDP broadcast on port 47820. This only works on the local subnet, and some routers and guest Wi-Fi may block it. In this case please type the address/port manually. The share itself listens on a free port that changes each time. Your desktop firewall may ask to allow the app.
 - Each share needs a new pairing code. After 10 wrong codes sharing stops; share again for a new code.
 - **No encryption:** the code and the files cross the network are not encrypted in any way. The transport is plain HTTP, so please use it only on network you trust.
-- Keep the sending side open and do not edit its library while the other side syncs.
+- Keep the sending side open and do not edit its library while the other side syncs. Close LaunchBox on both devices if its library takes part.
+- To receive from a LaunchBox library, both devices need a version that supports it. An older receiver shows a message asking for an update.
 
 ## Android
 
@@ -230,13 +269,14 @@ A touch and gamepad front end for phones and handhelds. It has been tried on a R
 - **Network sync:** send and receive under Network on the systems page, see [Network sync](#network-sync).
 - **Not yet:** Sync to another folder, case conversion, region removal and the advanced name editor.
 - **Gamepad:** the D-pad moves the focus, A activates, B goes back, L1/R1 switch to the previous/next game. Touch works as well.
-- **LaunchBox:** works as described in [LaunchBox](#launchbox). Building a platform's index takes about 45 seconds on the Retroid Pocket 5 and **1 to 2 minutes on the Galaxy A72**. The index is kept until you scrape another platform or the dump changes. Android may clear the cache when it is short of space, which means downloading and indexing again. I did not measure Memory on weak phones.
+- **LaunchBox libraries:** pick the LaunchBox folder, see [LaunchBox for Android](#launchbox-for-android).
+- **LaunchBox scraping:** works as described in [Scraping from LaunchBox](#scraping-from-launchbox). Building a platform's index takes about 45 seconds on the Retroid Pocket 5 and **1 to 2 minutes on the Galaxy A72**. The index is kept until you scrape another platform or the dump changes. Android may clear the cache when it is short of space, which means downloading and indexing again. I did not measure Memory on weak phones.
 - **Export:** the games list is written to `<system folder>/<system>.txt`.
 - **Pictures:** a scraped picture larger than 2048 px on its longest side is scaled down before it is shown or saved, to spare a phone's memory.
 - **Storage:** plain file paths with the "All files access" permission, so it is sideloaded, not on Google Play. The app asks for the permission on first start. It needs Android 13 or newer.
 - **Build:** see [Android (APK)](#android-apk) above. The developer credentials work as for the desktop build.
 - **Install:** download the APK, allow "Install unknown apps" for the browser or file manager you opened it with, and install. On first start grant "All files access". Updates install over the old version as long as both are release builds; switching between a debug and a release build needs an uninstall first.
-- Stop EmulationStation (or ES-DE) first, it rewrites its gamelists on exit.
+- Stop EmulationStation (or ES-DE) first, it rewrites its gamelists on exit. The same goes for LaunchBox.
 
 Known limitations:
 
