@@ -19,7 +19,7 @@ if( DEFINED ENV{QT_ANDROID_KEYSTORE_PATH} )
 endif()
 qt_add_executable( GameListEditor src/mobile/main_android.cpp src/mobile/AndroidStorage.cpp
    src/mobile/ScrapeImageProvider.cpp Resources/assets.qrc )
-target_compile_definitions( GameListEditor PRIVATE GLE_VERSION="${GLE_VERSION}" )
+target_compile_definitions( GameListEditor PRIVATE GLE_VERSION="${GLE_VERSION}${GLE_COMMIT_DATE}" )
 target_link_libraries( GameListEditor PRIVATE gle_mobile_controllers gle_scraper Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia )
 qt_add_qml_module( GameListEditor
    URI GleMobile
