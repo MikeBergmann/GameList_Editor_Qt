@@ -38,6 +38,42 @@ Other Design decisions:
 - New media goes into the folder of the first game that has any (`imageFolder()` / `videoFolder()`), named after the game. Images are always re-encoded to PNG. Videos are copied as they are.
 - Every action that touches files saves by itself and leaves memory, DOM and files as they were if that save fails.
 
+## LaunchBox for Android
+
+A LaunchBox library is the third layout next to legacy and ES-DE. `SystemEntry::layout` says which one a system has. What differs is described by one `GamelistFormat` per layout (element names, field table, value conversion), so `Gamelist` loads, edits, and saves all of them with the same code.
+
+LaunchBox has no published description of these files that I know of. Everything here comes from my own library (LaunchBox for Android 1.23) and from trying it on the device.
+
+| gamelist.xml | LaunchBox | Note |
+|---|---|---|
+| `path` | `ApplicationPath` | Absolute, as the device sees it |
+| `name` | `Title` | |
+| `desc` | `Notes` | |
+| `genre` | `Genre` | Several are separated by `; ` |
+| `releasedate` | `ReleaseDate` | No partly known date, so a year becomes its first day |
+| `players` | `MaxPlayers` | A number: `1-4` becomes `4` |
+| `rating` | `StarRatingFloat` | 0 to 5 stars, 0 is unrated. `Rating` is the age rating |
+| `favorite`, `hidden` | `Favorite`, `Hide` | |
+| `kidgame` | none | The field is not offered |
+| `image`, `video` | `Android...Path` plus flags | Relative to the LaunchBox folder |
+
+Decisions:
+
+- **Only known fields are written.** A `<Game>` has about 120 fields. All others stay as they are (only `DateModified` is set as well), which is where `QDomDocument` pays off again. An unchanged library is saved byte for byte.
+- **Paths stay the device's.** On a copy on the PC, a mapping per library (`setPathMapping`) says where the device's ROM folder is. It is applied when reading and reversed when writing, so the file never gets a PC path.
+- **The system is named after the file,** because a platform name may hold a `/` (`TI 99/4A`).
+- **The thumbnail link points to the full picture.** I do not create a small version. LaunchBox shows it fine, it only has to load a bigger file.
+- **Genres are converted to LaunchBox's names** when scraping or syncing into it, because it has pictures only for those. A genre without a counterpart is kept as it is when the game is new, and never replaces one LaunchBox knows.
+
+In a sync:
+
+- Systems pair by folder name, then by `SystemKind`, then by LaunchBox platform name. The name comes first, otherwise a folder mapped by hand (`sfc` to SNES) could take the partner away from `snes`.
+- LaunchBox has one platform for several systems (`mame` and `fba` are both Arcade). Only one of them is synced, the other is reported. Merging them would mix two ROM sets.
+- Two values count as equal if they differ only by what one side cannot store. Otherwise `1-4` players would be lost on the way back, and every sync would find changes.
+- Regions stay out between LaunchBox and the others: `us` and `North America` need a mapping table first.
+
+In a network sync the snapshot carries the layout and the device's ROM folder. An older receiver cannot read a LaunchBox library, so the client states its version in the query (`/systems?version=2`) and the server refuses the old ones with a readable message. `/systems` answers with a plain JSON array, which has no place for a version, and older servers ignore the query.
+
 ## Regarding build and test
 
 The tests use their own `main()` and default to the offscreen  (so CI needs no X server). Tests should never touch the real config, so I redirect `QSettings` to a temporary directory. Platform-specific tests (e.g., case-sensitive filesystem)  skip themselves on the respective OS.
