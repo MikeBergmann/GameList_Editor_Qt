@@ -5,8 +5,8 @@
 #include "F_LinkMedia.h"
 #include "F_Sync.h"
 #include "Gamelist.h"
+#include "LaunchBoxEdits.h"
 #include "LaunchBoxLibrary.h"
-#include "LaunchBoxLink.h"
 #include "MediaOps.h"
 #include "PathUtil.h"
 #include "ShareClient.h"
@@ -182,10 +182,10 @@ ViewUpdate shrinkLargeImages( QWidget* aParent, Gamelist& aGamelist )
    return ViewUpdate::Refresh;
 }
 
-ViewUpdate linkToDatabase( QWidget* aParent, Gamelist& aGamelist )
+static ViewUpdate runLaunchBoxTask( QWidget* aParent, Gamelist& aGamelist, LaunchBoxTask aTask )
 {
    const QString title = QStringLiteral( "GameList Editor Qt" );
-   const Result<DatabaseSearch> search = databaseSearch( aGamelist );
+   const Result<LaunchBoxSearch> search = launchBoxSearch( aGamelist, aTask );
    if ( !search ) {
       QMessageBox::information( aParent, title, search.error() );
       return ViewUpdate::None;
@@ -193,10 +193,10 @@ ViewUpdate linkToDatabase( QWidget* aParent, Gamelist& aGamelist )
 
    const int total = static_cast<int>( search.value().games.size() );
    bool canceled = false;
-   Result<DatabaseLinks> found = DatabaseLinks();
+   Result<LaunchBoxEdits> found = LaunchBoxEdits();
    runWorker( aParent, QStringLiteral( "Searching the LaunchBox database" ), 0,
               [&]( const SyncProgress& aProgress ) {
-                 found = findDatabaseLinks( search.value(), [&]( int aDone ) {
+                 found = findLaunchBoxEdits( search.value(), [&]( int aDone ) {
                     canceled = !aProgress(
                        QStringLiteral( "Game %1 of %2" ).arg( aDone + 1 ).arg( total ) );
                     return !canceled;
@@ -208,22 +208,34 @@ ViewUpdate linkToDatabase( QWidget* aParent, Gamelist& aGamelist )
       QMessageBox::warning( aParent, title, found.error() );
       return ViewUpdate::None;
    }
-   if ( found.value().links.isEmpty() ) {
-      QMessageBox::information( aParent, title, databaseLinkNothing( found.value() ) );
+   if ( found.value().edits.isEmpty() ) {
+      QMessageBox::information( aParent, title,
+                                launchBoxTaskNothing( aTask, found.value().notFound ) );
       return ViewUpdate::None;
    }
 
-   const QVector<DatabaseLink> chosen = Frm_LinkMedia( aParent ).ExecuteDatabase( found.value() );
+   const QVector<LaunchBoxEdit> chosen =
+      Frm_LinkMedia( aParent ).ExecuteLaunchBox( aTask, found.value() );
    if ( chosen.isEmpty() )
       return ViewUpdate::None;
-   const Result<int> linked = setDatabaseLinks( aGamelist, chosen );
-   if ( !linked ) {
-      QMessageBox::warning( aParent, title, linked.error() );
+   const Result<int> changed = applyLaunchBoxEdits( aGamelist, aTask, chosen );
+   if ( !changed ) {
+      QMessageBox::warning( aParent, title, changed.error() );
       return ViewUpdate::None;
    }
    QMessageBox::information( aParent, title,
-                             QStringLiteral( "%1 game(s) linked." ).arg( linked.value() ) );
+                             QStringLiteral( "%1 game(s) changed." ).arg( changed.value() ) );
    return ViewUpdate::Refresh;
+}
+
+ViewUpdate linkToDatabase( QWidget* aParent, Gamelist& aGamelist )
+{
+   return runLaunchBoxTask( aParent, aGamelist, LaunchBoxTask::Link );
+}
+
+ViewUpdate useLaunchBoxGenres( QWidget* aParent, Gamelist& aGamelist )
+{
+   return runLaunchBoxTask( aParent, aGamelist, LaunchBoxTask::Genres );
 }
 
 std::optional<SystemKind> chooseSystemKind( QWidget* aParent, const SystemEntry& aSystem )

@@ -31,6 +31,7 @@ ViewUpdate linkExistingMedia( QWidget* aParent, Gamelist& aGamelist );
 ViewUpdate renameMediaAfterRoms( QWidget* aParent, Gamelist& aGamelist );
 ViewUpdate shrinkLargeImages( QWidget* aParent, Gamelist& aGamelist );
 ViewUpdate linkToDatabase( QWidget* aParent, Gamelist& aGamelist );
+ViewUpdate useLaunchBoxGenres( QWidget* aParent, Gamelist& aGamelist );
 ViewUpdate deleteOrphans( QWidget* aParent, Gamelist& aGamelist );
 ViewUpdate deleteDuplicates( QWidget* aParent, Gamelist& aGamelist );
 

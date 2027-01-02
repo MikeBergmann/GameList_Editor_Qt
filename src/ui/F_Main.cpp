@@ -120,6 +120,9 @@ void Frm_Editor::buildMenu()
    addSystemAction( QStringLiteral( "Link to LaunchBox database..." ), command( &linkToDatabase ) )
       ->setToolTip( QStringLiteral(
          "LaunchBox libraries only: lets LaunchBox download more media, such as logos" ) );
+   addSystemAction( QStringLiteral( "Use LaunchBox genres..." ), command( &useLaunchBoxGenres ) )
+      ->setToolTip( QStringLiteral(
+         "LaunchBox libraries only: LaunchBox has pictures only for its own genre names" ) );
    addSystemAction( QStringLiteral( "Set system type..." ), &Frm_Editor::setSystemType );
    system->addSeparator();
    addSystemAction( QStringLiteral( "Delete orphans from gamelist..." ), command( &deleteOrphans ) )

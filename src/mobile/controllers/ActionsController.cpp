@@ -45,6 +45,11 @@ QVariantMap item( const QString& aText, bool aEnabled = true )
    return item( aText, aEnabled, aEnabled );
 }
 
+LaunchBoxTask launchBoxTask( ActionsController::Action aAction )
+{
+   return aAction == ActionsController::UseGenres ? LaunchBoxTask::Genres : LaunchBoxTask::Link;
+}
+
 }  // namespace
 
 ActionsController::ActionsController( LibraryController* aLibrary, GamesController* aGames,
@@ -81,7 +86,7 @@ void ActionsController::clearItems()
    FRenames.clear();
    FImages.clear();
    FIndexes.clear();
-   FDatabase = DatabaseLinks();
+   FEdits = LaunchBoxEdits();
    FItems.clear();
    emit itemsChanged();
 }
@@ -151,8 +156,9 @@ void ActionsController::fillItems()
             FItems.append( item( QFileInfo( path ).fileName() ) );
          break;
       case LinkDatabase:
-         for ( const DatabaseLink& link : std::as_const( FDatabase.links ) )
-            FItems.append( item( link.text, true, link.sure ) );
+      case UseGenres:
+         for ( const LaunchBoxEdit& edit : std::as_const( FEdits.edits ) )
+            FItems.append( item( edit.text, true, edit.sure ) );
          break;
       case DeleteOrphans:
       case DeleteDuplicates:
@@ -180,7 +186,7 @@ bool ActionsController::find( int aAction, double aValue )
       fail( QStringLiteral( "No system is loaded." ) );
       return false;
    }
-   if ( aAction < AddRoms || aAction > LinkDatabase ) {
+   if ( aAction < AddRoms || aAction > UseGenres ) {
       clearItems();
       fail( QStringLiteral( "Unknown action." ) );
       return false;
@@ -196,14 +202,14 @@ bool ActionsController::find( int aAction, double aValue )
       }
    }
 
-   if ( FAction == LinkDatabase ) {
-      const Result<DatabaseSearch> search = databaseSearch( *list );
+   if ( FAction == LinkDatabase || FAction == UseGenres ) {
+      const Result<LaunchBoxSearch> search = launchBoxSearch( *list, launchBoxTask( FAction ) );
       clearItems();
       if ( !search ) {
          fail( search.error() );
          return false;
       }
-      searchDatabase( search.value() );
+      searchLaunchBox( search.value() );
       return true;
    }
 
@@ -250,7 +256,8 @@ bool ActionsController::find( int aAction, double aValue )
          FApplyLabel = QStringLiteral( "Shrink" );
          FEmptyText = QStringLiteral( "No picture is over that size." );
          break;
-      case LinkDatabase: break;
+      case LinkDatabase:
+      case UseGenres: break;
       case CleanBackups:
          FKeep = std::max( 0, qRound( aValue ) );
          FTitle = QStringLiteral( "Clean up backups" );
@@ -376,17 +383,18 @@ void ActionsController::apply( const QVariantList& aRows )
          applyShrink( chosen );
          return;
       }
-      case LinkDatabase: {
-         QVector<DatabaseLink> chosen;
+      case LinkDatabase:
+      case UseGenres: {
+         QVector<LaunchBoxEdit> chosen;
          for ( const int at : rows )
-            chosen.append( FDatabase.links.at( at ) );
-         const Result<int> linked = setDatabaseLinks( *list, chosen );
-         if ( !linked ) {
-            done( false, linked.error() );
+            chosen.append( FEdits.edits.at( at ) );
+         const Result<int> changed = applyLaunchBoxEdits( *list, launchBoxTask( FAction ), chosen );
+         if ( !changed ) {
+            done( false, changed.error() );
             return;
          }
          redraw();
-         done( true, QStringLiteral( "%1 game(s) linked." ).arg( linked.value() ) );
+         done( true, QStringLiteral( "%1 game(s) changed." ).arg( changed.value() ) );
          return;
       }
       case CleanBackups: {
@@ -478,20 +486,21 @@ void ActionsController::reportProgress( int aDone )
       Qt::QueuedConnection );
 }
 
-void ActionsController::searchDatabase( const DatabaseSearch& aSearch )
+void ActionsController::searchLaunchBox( const LaunchBoxSearch& aSearch )
 {
-   FTitle = QStringLiteral( "Link to LaunchBox database" );
+   FTitle = launchBoxTaskTitle( aSearch.task );
    FIntro = QStringLiteral( "Searching the LaunchBox database." );
-   FApplyLabel = QStringLiteral( "Link" );
+   FApplyLabel =
+      aSearch.task == LaunchBoxTask::Link ? QStringLiteral( "Link" ) : QStringLiteral( "Change" );
    startWork( static_cast<int>( aSearch.games.size() ) );
    emit itemsChanged();
 
-   const auto found = std::make_shared<Result<DatabaseLinks>>( DatabaseLinks() );
+   const auto found = std::make_shared<Result<LaunchBoxEdits>>( LaunchBoxEdits() );
    FThread = runOnWorker(
       this,
       [this, aSearch, found] {
          int last = -1;
-         *found = findDatabaseLinks( aSearch, [this, &last]( int aDone ) {
+         *found = findLaunchBoxEdits( aSearch, [this, &last]( int aDone ) {
             // While the file is read, this runs for every record with the same number.
             if ( aDone != last )
                reportProgress( aDone );
@@ -499,23 +508,23 @@ void ActionsController::searchDatabase( const DatabaseSearch& aSearch )
             return !FCancel.load();
          } );
       },
-      [this, found] {
+      [this, found, task = aSearch.task] {
          endWork();
          // The Back key can have led to a system that failed to load.
          if ( !FLibrary->gamelist() )
             return;
-         if ( FCancel || !*found || found->value().links.isEmpty() ) {
+         if ( FCancel || !*found || found->value().edits.isEmpty() ) {
             const bool ok = FCancel || *found;
             if ( !ok )
                fail( found->error() );
             else
                succeed( FCancel ? QStringLiteral( "Canceled." )
-                                : databaseLinkNothing( found->value() ) );
+                                : launchBoxTaskNothing( task, found->value().notFound ) );
             emit finished( ok );
             return;
          }
-         FDatabase = found->value();
-         FIntro = databaseLinkIntro( FDatabase.notFound );
+         FEdits = found->value();
+         FIntro = launchBoxTaskIntro( task, FEdits.notFound );
          fillItems();
       } );
 }

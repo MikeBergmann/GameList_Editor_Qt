@@ -1,6 +1,6 @@
 #pragma once
 
-#include "LaunchBoxLink.h"
+#include "LaunchBoxEdits.h"
 #include "MediaOps.h"
 
 #include <QDialog>
@@ -31,8 +31,8 @@ public:
    QVector<OversizedImage> ExecuteShrink( const Gamelist& aGamelist, qint64 aMaxBytes,
                                           const QVector<OversizedImage>& aCandidates );
 
-   // The ticked links to the LaunchBox Games Database; unsure ones start unticked.
-   QVector<DatabaseLink> ExecuteDatabase( const DatabaseLinks& aFound );
+   // The ticked edits; unsure ones start unticked.
+   QVector<LaunchBoxEdit> ExecuteLaunchBox( LaunchBoxTask aTask, const LaunchBoxEdits& aFound );
 
 private:
    struct Row

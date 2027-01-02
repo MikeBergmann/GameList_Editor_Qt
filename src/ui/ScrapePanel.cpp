@@ -2,6 +2,7 @@
 
 #include "F_PickGame.h"
 #include "Gamelist.h"
+#include "LaunchBoxLibrary.h"
 #include "Resources.h"
 #include "Worker.h"
 
@@ -697,7 +698,7 @@ void ScrapePanel::handleGameInfo( const ScrapedInfo& aInfo )
    fields.name = aInfo.name;
    fields.region = aInfo.region;
    fields.releaseDate = aInfo.releaseDate;
-   fields.genre = aInfo.genre;
+   fields.genre = FGamelist ? genreFor( FGamelist->system().layout, aInfo.genre ) : aInfo.genre;
    fields.developer = aInfo.developer;
    fields.publisher = aInfo.publisher;
    fields.rating = aInfo.rating;

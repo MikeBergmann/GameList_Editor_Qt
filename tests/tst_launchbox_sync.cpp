@@ -335,3 +335,36 @@ TEST_F( LaunchBoxSync, ASnapshotFromAnotherDeviceGoesIntoALibrary )
    EXPECT_EQ( report.mediaCopied, 1 );
    EXPECT_TRUE( QFileInfo::exists( card + QStringLiteral( "/gb/A.gb" ) ) );
 }
+
+TEST_F( LaunchBoxSync, GenresBecomeLaunchBoxsAndRicherOnesStay )
+{
+   const auto genre = []( const QByteArray& aText ) { return "<genre>" + aText + "</genre>"; };
+   putFolder( es, "gb",
+              esGame( "New.gb", "New", genre( "Jump 'n Run" ) ) +
+                 esGame( "Rich.gb", "Rich", genre( "Plattform" ) ) +
+                 esGame( "Other.gb", "Other", genre( "Puzzle" ) ) +
+                 esGame( "Odd.gb", "Odd", genre( "Various" ) ) );
+   for ( const char* rom : { "New.gb", "Rich.gb", "Other.gb", "Odd.gb" } )
+      writeFile( es + QStringLiteral( "/gb/" ) + QLatin1String( rom ), "rom" );
+   putPlatform( lb, "Nintendo Game Boy",
+                lbGame( "gb/Rich.gb", "Rich", "<Genre>Action; Platform</Genre>" ) +
+                   lbGame( "gb/Other.gb", "Other", "<Genre>Action</Genre>" ) +
+                   lbGame( "gb/Odd.gb", "Odd", "<Genre>Action</Genre>" ) );
+
+   sync( es, lb );
+
+   const Gamelist list = open( systems( lb ).first() );
+   ASSERT_EQ( list.count(), 4 );
+   EXPECT_EQ( list.at( 0 ).genre, QStringLiteral( "Action; Platform" ) )
+      << "the gamelist's Plattform is already in it";
+   EXPECT_EQ( list.at( 1 ).genre, QStringLiteral( "Puzzle" ) ) << "the master wins";
+   EXPECT_EQ( list.at( 2 ).genre, QStringLiteral( "Action" ) )
+      << "a genre without a picture must not replace one that has it";
+   EXPECT_EQ( list.at( 3 ).genre, QStringLiteral( "Platform" ) );
+   EXPECT_TRUE( plan( es, lb ).isEmpty() );
+
+   const SyncPlan back = plan( lb, es );
+   ASSERT_EQ( back.systems.size(), 1 );
+   ASSERT_EQ( back.systems[0].games.size(), 1 )
+      << "only Various is replaced; Plattform and Jump 'n Run stay in the gamelist";
+}

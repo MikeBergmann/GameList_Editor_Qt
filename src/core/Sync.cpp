@@ -74,6 +74,18 @@ GameFieldSet fieldsBetween( SystemLayout aSource, SystemLayout aTarget )
    return aSource == SystemLayout::LaunchBox ? syncedFields() | gfDatabaseId : syncedFields();
 }
 
+// Whether a gamelist's genre says no more than LaunchBox's: "Plattform" is in "Action; Platform",
+// which may come from its database, and no sync may turn one into the other.
+bool sameGenre( const QString& aTarget, const QString& aGamelist, const QString& aLaunchBox )
+{
+   const QString separator = QStringLiteral( "; " );
+   const QStringList known = launchBoxGenres( aLaunchBox ).split( separator );
+   const QStringList wanted = launchBoxGenres( aGamelist ).split( separator, Qt::SkipEmptyParts );
+   return !launchBoxGenres( aTarget ).isEmpty() &&
+          std::all_of( wanted.cbegin(), wanted.cend(),
+                       [&]( const QString& aGenre ) { return known.contains( aGenre ); } );
+}
+
 // The fields that differ by more than what one of the two layouts cannot store: "1-4" players
 // is 4 in LaunchBox, and syncing that back must not cost the 1.
 GameFieldSet differingFields( const Game& aTarget, const GameFields& aSource,
@@ -91,6 +103,11 @@ GameFieldSet differingFields( const Game& aTarget, const GameFields& aSource,
            asStored( aSourceLayout, text.field, to ) == from )
          fields &= ~text.field;
    }
+   const bool toLaunchBox = aTargetLayout == SystemLayout::LaunchBox;
+   if ( ( fields & gfGenre ) && toLaunchBox != ( aSourceLayout == SystemLayout::LaunchBox ) &&
+        sameGenre( target.genre, toLaunchBox ? aSource.genre : target.genre,
+                   toLaunchBox ? target.genre : aSource.genre ) )
+      fields &= ~GameFieldSet( gfGenre );
    return fields;
 }
 
@@ -338,9 +355,12 @@ TargetChanges collectChanges( const SystemPlan& aPlan, const Gamelist& aMaster,
 
       if ( game.targetIndex >= 0 )
          ++aReport.updated;
-      if ( game.fields )
-         changes.updates.append(
-            { index, gameFields( aMaster.at( game.sourceIndex ) ), game.fields } );
+      if ( game.fields ) {
+         GameFields values = gameFields( aMaster.at( game.sourceIndex ) );
+         if ( aPlan.pair.source.layout != SystemLayout::LaunchBox )
+            values.genre = genreFor( aPlan.pair.target.layout, values.genre );
+         changes.updates.append( { index, values, game.fields } );
+      }
       if ( !game.imageSource.isEmpty() )
          changes.copies.append( { index, true, game.imageSource } );
       if ( !game.videoSource.isEmpty() )
