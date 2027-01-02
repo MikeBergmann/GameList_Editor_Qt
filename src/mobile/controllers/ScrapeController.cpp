@@ -1,6 +1,7 @@
 #include "ScrapeController.h"
 
 #include "GamesController.h"
+#include "LaunchBoxLibrary.h"
 #include "LibraryController.h"
 #include "Worker.h"
 
@@ -588,7 +589,8 @@ void ScrapeController::handleGameInfo( const ScrapedInfo& aInfo )
    FFields.name = aInfo.name;
    FFields.region = aInfo.region;
    FFields.releaseDate = aInfo.releaseDate;
-   FFields.genre = aInfo.genre;
+   const Gamelist* list = FLibrary->gamelist();
+   FFields.genre = list ? genreFor( list->system().layout, aInfo.genre ) : aInfo.genre;
    FFields.developer = aInfo.developer;
    FFields.publisher = aInfo.publisher;
    FFields.rating = aInfo.rating;

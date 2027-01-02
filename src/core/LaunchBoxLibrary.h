@@ -34,6 +34,13 @@ QString toDevicePath( const PathMap& aMap, const QString& aPath );
 // aTitle as LaunchBox uses it for a media file name.
 QString launchBoxFileName( const QString& aTitle );
 
+// The LaunchBox genres aText names, as "Action; Platform". Empty when it names none.
+QString launchBoxGenres( const QString& aText );
+
+// A genre from elsewhere as a game of aLayout should have it: LaunchBox has pictures only for
+// its own names. A genre it does not know stays.
+QString genreFor( SystemLayout aLayout, const QString& aGenre );
+
 // Qt's XML (2 spaces) in the exact form LaunchBox writes, so an edit changes only its lines.
 QByteArray launchBoxXml( const QByteArray& aXml );
 

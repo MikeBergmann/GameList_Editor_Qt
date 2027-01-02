@@ -505,3 +505,59 @@ TEST( CommonFolder, IsTheDeepestSharedOne )
    EXPECT_EQ( commonFolder( { QStringLiteral( "/a/x" ), QStringLiteral( "/b/y" ) } ),
               QStringLiteral( "/" ) );
 }
+
+TEST( LaunchBoxGenres, ReadsEnglishAndGermanNames )
+{
+   const QVector<QPair<QString, QString>> cases = {
+      { QStringLiteral( "Plattform / Jump 'n' Run Scrolling-Plattform" ),
+        QStringLiteral( "Platform" ) },
+      { QStringLiteral( "Shoot'em Up - Shoot'em Up / Horizontal" ), QStringLiteral( "Shooter" ) },
+      { QStringLiteral( "Shot 'em Up" ), QStringLiteral( "Shooter" ) },
+      { QStringLiteral( "Action-Plattform-Shooter / Run and Gun-Shooter" ),
+        QStringLiteral( "Action; Platform; Shooter" ) },
+      { QStringLiteral( "Abenteuer / Survival-Horror-Abenteuer" ),
+        QStringLiteral( "Adventure; Horror" ) },
+      { QStringLiteral( "Role playing games / Tactical RPG" ), QStringLiteral( "Role-Playing" ) },
+      { QStringLiteral( "Beat'em Up" ), QStringLiteral( "Beat 'em Up" ) },
+      { QStringLiteral( "Race, Driving" ), QStringLiteral( "Racing" ) },
+      { QStringLiteral( "Jump 'n Run" ), QStringLiteral( "Platform" ) },
+      { QStringLiteral( "Plattform / Kampf Scrolling-Plattform" ), QStringLiteral( "Platform" ) },
+      { QStringLiteral( "Various" ), QString() },
+      { QStringLiteral( "Transportation, Interaction" ), QString() },
+   };
+   for ( const auto& [text, genres] : cases )
+      EXPECT_EQ( launchBoxGenres( text ), genres ) << text.toStdString();
+}
+
+TEST( LaunchBoxGenres, KeepsLaunchBoxsOwnNames )
+{
+   for ( const char* name : { "Action",
+                              "Adventure",
+                              "Beat 'em Up",
+                              "Board Game",
+                              "Casino",
+                              "Construction and Management Simulation",
+                              "Education",
+                              "Fighting",
+                              "Flight Simulator",
+                              "Horror",
+                              "Life Simulation",
+                              "MMO",
+                              "Music",
+                              "Party",
+                              "Platform",
+                              "Puzzle",
+                              "Quiz",
+                              "Racing",
+                              "Role-Playing",
+                              "Sandbox",
+                              "Shooter",
+                              "Sports",
+                              "Stealth",
+                              "Strategy",
+                              "Vehicle Simulation",
+                              "Visual Novel",
+                              "Shooter; Action" } )
+      EXPECT_EQ( launchBoxGenres( QLatin1String( name ) ), QLatin1String( name ) )
+         << "a second run must find nothing to change";
+}

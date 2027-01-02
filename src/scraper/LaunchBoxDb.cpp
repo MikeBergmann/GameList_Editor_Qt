@@ -364,6 +364,13 @@ Result<> LaunchBoxDb::loadDump( const QString& aMetadata, const QString& aFiles,
    return load( aMame, [&]( QIODevice& aIn ) { return loadMame( aIn, aKeepGoing ); } );
 }
 
+QString LaunchBoxDb::genresOf( const QString& aId ) const
+{
+   const auto game = std::find_if( FGames.cbegin(), FGames.cend(),
+                                   [&]( const Entry& aGame ) { return aGame.id == aId; } );
+   return game == FGames.cend() ? QString() : game->genres;
+}
+
 Result<LaunchBoxMatch> LaunchBoxDb::find( const LaunchBoxQuery& aQuery ) const
 {
    const QString rom = aQuery.romName.toLower();

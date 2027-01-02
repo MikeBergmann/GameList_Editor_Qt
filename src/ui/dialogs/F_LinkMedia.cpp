@@ -131,16 +131,17 @@ QVector<OversizedImage> Frm_LinkMedia::ExecuteShrink( const Gamelist& aGamelist,
    return chosen;
 }
 
-QVector<DatabaseLink> Frm_LinkMedia::ExecuteDatabase( const DatabaseLinks& aFound )
+QVector<LaunchBoxEdit> Frm_LinkMedia::ExecuteLaunchBox( LaunchBoxTask aTask,
+                                                        const LaunchBoxEdits& aFound )
 {
    QVector<Row> rows;
-   for ( const DatabaseLink& link : aFound.links )
-      rows.append( { link.text, true, link.sure } );
+   for ( const LaunchBoxEdit& edit : aFound.edits )
+      rows.append( { edit.text, true, edit.sure } );
 
-   QVector<DatabaseLink> chosen;
-   for ( const int row : review( QStringLiteral( "Link to LaunchBox database" ),
-                                 databaseLinkIntro( aFound.notFound ), rows ) )
-      chosen.append( aFound.links.at( row ) );
+   QVector<LaunchBoxEdit> chosen;
+   for ( const int row :
+         review( launchBoxTaskTitle( aTask ), launchBoxTaskIntro( aTask, aFound.notFound ), rows ) )
+      chosen.append( aFound.edits.at( row ) );
    return chosen;
 }
 

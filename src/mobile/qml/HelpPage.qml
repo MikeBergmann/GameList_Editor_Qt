@@ -34,6 +34,8 @@ renaming does nothing for LaunchBox.</li>
 <li><b>Link to LaunchBox database</b> (under Actions, LaunchBox folders only) connects games to
 LaunchBox's own database, so that LaunchBox can download logos and other media. Unsure matches are
 not ticked.</li>
+<li><b>Use LaunchBox genres</b> (also there) turns genres such as Plattform into LaunchBox's names,
+the only ones it has pictures for. Scraping and syncing into LaunchBox do the same.</li>
 </ul>
 
 <h3>Editing a game</h3>

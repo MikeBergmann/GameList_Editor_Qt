@@ -132,6 +132,62 @@ QString launchBoxFileName( const QString& aTitle )
    return name.replace( replaced, QStringLiteral( "_" ) );
 }
 
+QString launchBoxGenres( const QString& aText )
+{
+   struct Genre
+   {
+      QString name;
+      QRegularExpression words;
+   };
+   const auto genre = []( const char* aName, const char* aWords ) {
+      return Genre{ QLatin1String( aName ),
+                    QRegularExpression( QLatin1String( aWords ),
+                                        QRegularExpression::CaseInsensitiveOption ) };
+   };
+   // Limitation: English and German words. Upgrade: map screenscraper.fr's genre ids.
+   static const QVector<Genre> genres = {
+      genre( "Action", "\\baction" ),
+      genre( "Adventure", "\\badventure|\\babenteuer" ),
+      genre( "Beat 'em Up", "\\bbeat\\W*em\\b|\\bbrawler" ),
+      genre( "Board Game", "\\bboard ?game|\\bbrettspiel" ),
+      genre( "Casino", "\\b[ck]asino" ),
+      genre( "Construction and Management Simulation", "\\bconstruction and|\\baufbausim" ),
+      genre( "Education", "\\beducation|\\blernspiel" ),
+      genre( "Fighting", "\\bfight(ing)?\\b|\\bkampf\\b(?! scrolling)" ),
+      genre( "Flight Simulator", "\\bflight sim|\\bflugsim" ),
+      genre( "Horror", "horror\\b" ),
+      genre( "Life Simulation", "\\blife sim" ),
+      genre( "MMO", "\\bmmo" ),
+      genre( "Music", "\\bmusi[ck]|\\brhythm" ),
+      genre( "Party", "\\bparty" ),
+      genre( "Platform", "\\bplatt?form|\\bjump\\W*(n|and)\\W*run\\b" ),
+      genre( "Puzzle", "\\bpuzzle" ),
+      genre( "Quiz", "\\bquiz" ),
+      genre( "Racing", "\\brac(e|ing)\\b|\\brenn(en|spiel)" ),
+      genre( "Role-Playing", "\\brole\\W?playing|\\brollenspiel|rpg\\b" ),
+      genre( "Sandbox", "\\bsandbox" ),
+      genre( "Shooter", "\\bshooter|\\bsho(o)?t\\W*em\\b|\\brun\\W*(n|and)\\W*gun\\b" ),
+      genre( "Sports", "\\bsports?\\b|\\bgolf\\b" ),
+      genre( "Stealth", "\\bstealth" ),
+      genre( "Strategy", "\\bstrateg" ),
+      genre( "Vehicle Simulation", "\\bvehicle sim" ),
+      genre( "Visual Novel", "\\bvisual novel" ),
+   };
+
+   QMap<qsizetype, QString> found;  // by position: the first is the main genre
+   for ( const Genre& known : genres ) {
+      if ( const QRegularExpressionMatch match = known.words.match( aText ); match.hasMatch() )
+         found.insert( match.capturedStart(), known.name );
+   }
+   return QStringList( found.values() ).join( QStringLiteral( "; " ) );
+}
+
+QString genreFor( SystemLayout aLayout, const QString& aGenre )
+{
+   const QString known = aLayout == SystemLayout::LaunchBox ? launchBoxGenres( aGenre ) : QString();
+   return known.isEmpty() ? aGenre : known;
+}
+
 QByteArray launchBoxXml( const QByteArray& aXml )
 {
    // Text cannot look like an element: its "<" is escaped.

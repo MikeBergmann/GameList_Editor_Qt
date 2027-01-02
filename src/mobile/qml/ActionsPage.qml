@@ -17,6 +17,7 @@ Page {
       { label: "Delete duplicates", hint: "Remove games that list a ROM twice" },
       { label: "Clean up backups", hint: "Delete old gamelist backups, keeping the newest few" },
       { label: "Link to LaunchBox database", hint: "LaunchBox libraries only: lets LaunchBox download more media, such as logos" },
+      { label: "Use LaunchBox genres", hint: "LaunchBox libraries only: LaunchBox has pictures only for its own genre names" },
       { label: "Export games list", hint: "Write the names now shown to a .txt file in the system folder" }
    ]
 
@@ -123,7 +124,7 @@ Page {
                sizeDlg.open()
             } else if ( index === 6 ) {
                keepDlg.open()
-            } else if ( index === 8 ) {
+            } else if ( index === 9 ) {
                actions.exportList()
                notice.message = actions.error !== "" ? actions.error : actions.report
                notice.open()

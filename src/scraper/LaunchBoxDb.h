@@ -66,6 +66,9 @@ public:
    // Games whose name or alternate name looks like aText, best first, for when find() fails.
    QVector<LaunchBoxCandidate> similar( const QString& aText, int aLimit = 20 ) const;
 
+   // The genres of the game with this database id, separated by ";". Empty when not known.
+   QString genresOf( const QString& aId ) const;
+
    // What find() returns for a game picked from similar().
    ScrapedInfo infoAt( int aIndex, const LaunchBoxQuery& aQuery ) const
    {
