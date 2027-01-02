@@ -12,6 +12,8 @@
 
 #include <atomic>
 #include <functional>
+#include <memory>
+#include <mutex>
 #include <optional>
 
 // Serves a library read-only to another instance over plain HTTP, for a pull sync: the other
@@ -19,9 +21,11 @@
 // answered only with the pairing code; the server runs from start() until stop() (the share
 // dialog's lifetime) and stops itself after too many wrong codes.
 //
-//   GET /systems                  JSON list: folder, kind, esde
+//   GET /systems?version=2        JSON list: folder, kind, esde
 //   GET /systems/<n>/snapshot     the SystemSnapshot of the n-th system
 //   GET /systems/<n>/files/<i>    the bytes of file i of that snapshot
+//
+// A client that does not say version 2 cannot read a LaunchBox library and is told so.
 //
 // Limitation: no TLS, so the code and the files cross the network in the clear; use a network
 // you trust. Upgrade: a self-signed certificate, pinned by the code.
@@ -52,6 +56,13 @@ private:
       QVector<std::function<void()>> waiting;
    };
 
+   // The systems with the ROM folders of a LaunchBox library, which the first worker finds out.
+   struct Library
+   {
+      std::once_flag once;
+      QVector<SystemEntry> systems;
+   };
+
    void accept();
    void readRequest( QTcpSocket* aSocket );
    void handle( QTcpSocket* aSocket, const QByteArray& aHead );
@@ -63,6 +74,7 @@ private:
 
    QTcpServer FServer;
    QVector<SystemEntry> FSystems;
+   std::shared_ptr<Library> FLibrary;  // a system is read here only once its slot is ready
    QVector<Slot> FSlots;
    QVector<QThread*> FThreads;
    QHash<QTcpSocket*, QByteArray> FPending;

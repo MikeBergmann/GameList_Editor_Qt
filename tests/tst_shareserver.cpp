@@ -1,4 +1,5 @@
 #include "GamelistFixture.h"
+#include "LaunchBoxLibrary.h"
 #include "QtPrinters.h"
 #include "ShareClient.h"
 #include "ShareDiscovery.h"
@@ -17,6 +18,7 @@
 #include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QSettings>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QUdpSocket>
@@ -362,4 +364,132 @@ TEST( ShareDiscovery, AFinderIgnoresDatagramsThatAreNotAnnouncements )
                          port.value() );
    waitUntil( [] { return false; }, 300 );
    EXPECT_TRUE( finder.shares().isEmpty() );
+}
+
+// <tmp>/lb is a copy of the sending device's library. Its ROMs are in /storage/CARD/ROMs there
+// and in <tmp>/ROMs here.
+struct LaunchBoxShare : testing::Test
+{
+   QTemporaryDir dir;
+   QString lb = dir.filePath( QStringLiteral( "lb" ) );
+   QString target = dir.filePath( QStringLiteral( "target" ) );
+   bool quiet = false;
+
+   void SetUp() override
+   {
+      platform( lb, "Nintendo Game Boy",
+                game( "/storage/CARD/ROMs/gb/sub/A.gb", "A: One",
+                      "<AndroidBoxFrontFullPath>Images/GB/A_ One.png</AndroidBoxFrontFullPath>"
+                      "<AndroidVideoPath>Videos/GB/A_ One.mp4</AndroidVideoPath>" ) );
+      platform( lb, "Sega Genesis", game( "/storage/CARD/ROMs/genesis/B.md", "B" ) );
+      writeFile( dir.filePath( QStringLiteral( "ROMs/gb/sub/A.gb" ) ), "rom A" );
+      writeFile( dir.filePath( QStringLiteral( "ROMs/genesis/B.md" ) ), "rom B" );
+      writeFile( lb + QStringLiteral( "/Images/GB/A_ One.png" ), "picture" );
+      writeFile( lb + QStringLiteral( "/Videos/GB/A_ One.mp4" ), "video" );
+      setPathMapping( lb, { QStringLiteral( "/storage/CARD/ROMs" ),
+                            dir.filePath( QStringLiteral( "ROMs" ) ) } );
+      EXPECT_TRUE( QDir().mkpath( target ) );
+   }
+
+   void TearDown() override { QSettings().remove( Cst_IniLaunchBoxPaths ); }
+
+   static void platform( const QString& aRoot, const QByteArray& aName, const QByteArray& aGames )
+   {
+      writeFile( launchBoxPlatformDir( aRoot ) + QLatin1Char( '/' ) + QString::fromUtf8( aName ) +
+                    QStringLiteral( ".xml" ),
+                 "<LaunchBox><Platform><Name>" + aName + "</Name></Platform>" + aGames +
+                    "</LaunchBox>" );
+   }
+
+   static QByteArray game( const QByteArray& aRom, const QByteArray& aTitle,
+                           const QByteArray& aExtra = {} )
+   {
+      return "<Game><ApplicationPath>" + aRom + "</ApplicationPath><Title>" + aTitle + "</Title>" +
+             aExtra + "</Game>";
+   }
+
+   // Shares the library and syncs it into target, which must end without an error.
+   void pull()
+   {
+      QVector<SystemEntry> shared = scanSystems( lb );
+      applySystemMap( shared );
+      ShareServer server( shared );
+      const Result<quint16> port = server.start( QHostAddress::LocalHost );
+      ASSERT_TRUE( port );
+      const ShareClient client( QStringLiteral( "127.0.0.1" ), port.value(), server.pairingCode() );
+      const RemotePlan remote = planRemote( client, target, []( const QString& ) { return true; } );
+      ASSERT_TRUE( remote.error.isEmpty() ) << remote.error.toStdString();
+      for ( const SystemPlan& system : remote.plan.systems )
+         EXPECT_TRUE( system.problems.isEmpty() ) << system.problems.join( ' ' ).toStdString();
+      quiet = std::all_of( remote.plan.systems.cbegin(), remote.plan.systems.cend(),
+                           []( const SystemPlan& aSystem ) { return aSystem.isEmpty(); } );
+      const SyncReport report = applySync( remote.plan, {}, [&]( const SystemPlan& aSystem ) {
+         return remote.sources.value( aSystem.pair.source.folderName ).get();
+      } );
+      for ( const SystemReport& system : report.systems )
+         EXPECT_TRUE( system.ok() ) << system.error.toStdString();
+   }
+
+   // The game with this name in the target's system, which must have it with its media.
+   void expectGame( const QString& aFolder, const QString& aRomPath ) const
+   {
+      QVector<SystemEntry> systems = scanSystems( target );
+      applySystemMap( systems );
+      for ( const SystemEntry& system : systems ) {
+         if ( system.folderName != aFolder )
+            continue;
+         Gamelist list;
+         ASSERT_TRUE( list.load( system ) );
+         const Game& added = list.at( list.count() - 1 );
+         EXPECT_EQ( added.name, QStringLiteral( "A: One" ) );
+         EXPECT_EQ( added.romPath, aRomPath );
+         EXPECT_EQ( readAll( added.physicalRomPath ), "rom A" );
+         EXPECT_EQ( readAll( added.physicalImagePath ), "picture" );
+         EXPECT_EQ( readAll( added.physicalVideoPath ), "video" );
+         return;
+      }
+      ADD_FAILURE() << "no system " << aFolder.toStdString();
+   }
+};
+
+TEST_F( LaunchBoxShare, GoesIntoAnEsLibraryWithRomsAndMedia )
+{
+   pull();
+   EXPECT_FALSE( quiet );
+   expectGame( QStringLiteral( "gb" ), QStringLiteral( "./sub/A.gb" ) );
+   EXPECT_EQ( readAll( target + QStringLiteral( "/megadrive/B.md" ) ), "rom B" );
+
+   pull();
+   EXPECT_TRUE( quiet ) << "a second sync must find nothing to do";
+}
+
+TEST_F( LaunchBoxShare, GoesIntoALaunchBoxLibraryUnderItsOwnRomFolder )
+{
+   platform( target, "Nintendo Game Boy", game( "/storage/OTHER/Games/gb/Old.gb", "Old" ) );
+   platform( target, "Commodore 64", game( "/storage/OTHER/Games/c64/C.d64", "C" ) );
+   writeFile( dir.filePath( QStringLiteral( "Games/gb/Old.gb" ) ), "old" );
+   writeFile( dir.filePath( QStringLiteral( "Games/c64/C.d64" ) ), "c64" );
+   setPathMapping( target, { QStringLiteral( "/storage/OTHER/Games" ),
+                             dir.filePath( QStringLiteral( "Games" ) ) } );
+
+   pull();
+   EXPECT_FALSE( quiet );
+   expectGame( QStringLiteral( "Nintendo Game Boy" ),
+               QStringLiteral( "/storage/OTHER/Games/gb/sub/A.gb" ) );
+
+   pull();
+   EXPECT_TRUE( quiet ) << "a second sync must find nothing to do";
+}
+
+TEST_F( LaunchBoxShare, AnOlderReceiverIsToldToUpdate )
+{
+   ShareServer server( scanSystems( lb ) );
+   const Result<quint16> port = server.start( QHostAddress::LocalHost );
+   ASSERT_TRUE( port );
+   const QByteArray code = server.pairingCode().toLatin1();
+   const Answer old = request( server, port.value(), QStringLiteral( "/systems" ), code );
+   EXPECT_EQ( old.status, 409 );
+   EXPECT_TRUE( old.body.contains( "newer" ) ) << "version 1 shows the text as it is";
+   EXPECT_EQ( request( server, port.value(), QStringLiteral( "/systems?version=2" ), code ).status,
+              200 );
 }

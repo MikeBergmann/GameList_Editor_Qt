@@ -31,8 +31,11 @@ Result<std::shared_ptr<SnapshotSource>> SnapshotSource::open( const SystemSnapsh
 
    source->FSnapshot = aSnapshot;
    source->FFetch = aFetch;
+   const bool ownMediaDir = aSnapshot.layout != SystemLayout::Legacy;
    source->FSystem = { aSnapshot.folderName, aSnapshot.kind, gamelist, romDir,
-                       aSnapshot.esde ? mediaDir : QString() };
+                       ownMediaDir ? mediaDir : QString() };
+   source->FSystem.layout = aSnapshot.layout;
+   source->FSystem.romMap = { aSnapshot.romDevice, romDir };
 
    if ( !QDir().mkpath( QFileInfo( gamelist ).path() ) )
       return Error{ QStringLiteral( "Cannot make a temporary folder." ) };
@@ -42,7 +45,7 @@ Result<std::shared_ptr<SnapshotSource>> SnapshotSource::open( const SystemSnapsh
 
    for ( int i = 0; i < aSnapshot.files.size(); ++i ) {
       const SnapshotFile& file = aSnapshot.files.at( i );
-      const QString base = file.kind != SnapshotFile::Rom && aSnapshot.esde ? mediaDir : romDir;
+      const QString base = file.kind != SnapshotFile::Rom && ownMediaDir ? mediaDir : romDir;
       const QString path = QDir::cleanPath( base + QLatin1Char( '/' ) + file.path );
       if ( !isInsideDir( base, path ) )
          continue;  // a master path that climbs out of its folder is never mirrored

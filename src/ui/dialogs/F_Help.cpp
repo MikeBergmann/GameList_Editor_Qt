@@ -36,9 +36,8 @@ const char* const Cst_HelpHtml =
    "<p><b>LaunchBox for Android:</b> choose the LaunchBox folder (the one with <code>Data</code> "
    "and <code>Images</code>). The title bar then reads LaunchBox. <b>Close LaunchBox before you "
    "edit:</b> end it in the system settings, leaving the app is not enough. It has no Kid Game "
-   "field. Sharing it on the network does not work yet, and LaunchBox for Windows is not "
-   "supported. <b>Actions, System, Link to LaunchBox database</b> connects games to LaunchBox's "
-   "own database, so that LaunchBox can download logos and other media. <b>Use LaunchBox "
+   "field. LaunchBox for Windows is not supported. <b>Actions, System, Link to LaunchBox "
+   "database</b> connects games to LaunchBox's own database, so that LaunchBox can download logos and other media. <b>Use LaunchBox "
    "genres</b> turns genres such as Plattform into LaunchBox's names, the only ones it has "
    "pictures for; scraping and syncing into LaunchBox do the same.</p>"
 
@@ -115,8 +114,9 @@ const char* const Cst_HelpHtml =
    "computer. Several systems may share one LaunchBox platform (mame and fba are both Arcade): "
    "only one of them is synced. Regions are not synced between LaunchBox and the others, and "
    "other versions of a game never are.</li>"
-   "<li>Stop EmulationStation or LaunchBox on the target first. A phone over MTP is not a folder on "
-   "Windows: use a card reader or a share.</li>"
+   "<li>Stop EmulationStation or LaunchBox on the target first (and LaunchBox on the sending "
+   "device of a network sync, which may still write its files). A phone over MTP is not a "
+   "folder on Windows: use a card reader or a share.</li>"
    "</ul>"
 
    "<h3><a name=\"options\">Menu options</a></h3>"

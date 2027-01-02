@@ -22,7 +22,6 @@ public:
    {
       QString folder;
       SystemKind kind = skOther;
-      bool esde = false;
    };
 
    ShareClient( QString aHost, quint16 aPort, QString aPairingCode );
@@ -36,6 +35,7 @@ public:
                       qint64 aExpectedSize ) const;
 
 private:
+   // aPath may carry a query.
    Result<QByteArray> get( const QString& aPath, const QString& aSinkPath = {},
                            qint64 aExpectedSize = -1 ) const;
 

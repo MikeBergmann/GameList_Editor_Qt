@@ -1,6 +1,7 @@
 #include "Snapshot.h"
 
 #include "Gamelist.h"
+#include "LaunchBoxLibrary.h"
 #include "PathUtil.h"
 #include "RomFiles.h"
 
@@ -17,7 +18,9 @@ namespace {
 
 const QString Cst_KeyFolder = QStringLiteral( "folder" );
 const QString Cst_KeyKind = QStringLiteral( "kind" );
-const QString Cst_KeyEsde = QStringLiteral( "esde" );
+const QString Cst_KeyEsde = QStringLiteral( "esde" );  // what version 1 reads instead of layout
+const QString Cst_KeyLayout = QStringLiteral( "layout" );
+const QString Cst_KeyRomDevice = QStringLiteral( "romDevice" );
 const QString Cst_KeyGamelist = QStringLiteral( "gamelist" );
 const QString Cst_KeyFiles = QStringLiteral( "files" );
 const QString Cst_KeyPath = QStringLiteral( "path" );
@@ -26,8 +29,9 @@ const QString Cst_KeyMd5 = QStringLiteral( "md5" );
 
 QString baseDirOf( const SystemEntry& aSystem, SnapshotFile::Kind aKind )
 {
-   return aKind != SnapshotFile::Rom && aSystem.layout == SystemLayout::Esde ? aSystem.mediaDir
-                                                                             : romDirOf( aSystem );
+   return aKind != SnapshotFile::Rom && aSystem.layout != SystemLayout::Legacy
+             ? aSystem.mediaDir
+             : romDirOf( aSystem );
 }
 
 }  // namespace
@@ -43,7 +47,9 @@ QByteArray SystemSnapshot::toJson() const
    }
    return QJsonDocument( QJsonObject{ { Cst_KeyFolder, folderName },
                                       { Cst_KeyKind, static_cast<int>( kind ) },
-                                      { Cst_KeyEsde, esde },
+                                      { Cst_KeyEsde, layout == SystemLayout::Esde },
+                                      { Cst_KeyLayout, static_cast<int>( layout ) },
+                                      { Cst_KeyRomDevice, romDevice },
                                       { Cst_KeyGamelist, QString::fromUtf8( gamelist ) },
                                       { Cst_KeyFiles, list } } )
       .toJson( QJsonDocument::Compact );
@@ -65,7 +71,14 @@ Result<SystemSnapshot> SystemSnapshot::fromJson( const QByteArray& aJson )
       return Error{ QStringLiteral(
          "The snapshot names a system folder that is not a plain folder name." ) };
    snapshot.kind = systemKindFromIndex( object.value( Cst_KeyKind ).toInt( skOther ) );
-   snapshot.esde = object.value( Cst_KeyEsde ).toBool();
+   const SystemLayout old =
+      object.value( Cst_KeyEsde ).toBool() ? SystemLayout::Esde : SystemLayout::Legacy;
+   const int layout = object.value( Cst_KeyLayout ).toInt( static_cast<int>( old ) );
+   if ( layout < 0 || layout > static_cast<int>( SystemLayout::LaunchBox ) )
+      return Error{ QStringLiteral(
+         "The snapshot is of a kind of library this version does not know." ) };
+   snapshot.layout = static_cast<SystemLayout>( layout );
+   snapshot.romDevice = object.value( Cst_KeyRomDevice ).toString();
    snapshot.gamelist = object.value( Cst_KeyGamelist ).toString().toUtf8();
 
    for ( const QJsonValue& value : object.value( Cst_KeyFiles ).toArray() ) {
@@ -84,9 +97,6 @@ Result<SystemSnapshot> SystemSnapshot::fromJson( const QByteArray& aJson )
 Result<SystemSnapshot> buildSnapshot( const SystemEntry& aSystem, bool aHashRoms,
                                       const std::function<bool()>& aKeepGoing )
 {
-   if ( aSystem.layout == SystemLayout::LaunchBox )
-      return Error{ QStringLiteral( "Sharing a LaunchBox library is not supported yet." ) };
-
    Gamelist list;
    if ( const Result<> loaded = list.load( aSystem, true ); !loaded )
       return loaded;
@@ -98,7 +108,11 @@ Result<SystemSnapshot> buildSnapshot( const SystemEntry& aSystem, bool aHashRoms
    SystemSnapshot snapshot;
    snapshot.folderName = aSystem.folderName;
    snapshot.kind = aSystem.kind;
-   snapshot.esde = list.conventionalMedia();
+   snapshot.layout = aSystem.layout;
+   // The mapping may name this folder itself, and it maps only what lies below.
+   if ( aSystem.layout == SystemLayout::LaunchBox )
+      snapshot.romDevice =
+         toDevicePath( aSystem.romMap, romDirOf( aSystem ) + QLatin1Char( '/' ) ).chopped( 1 );
    snapshot.gamelist = gamelistFile.readAll();
 
    QSet<QString> seen;

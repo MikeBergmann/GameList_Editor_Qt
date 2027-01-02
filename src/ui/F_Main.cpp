@@ -86,6 +86,7 @@ void Frm_Editor::buildMenu()
    Mnu_Share = actions->addAction( QStringLiteral( "Share this library..." ), this, [this] {
       if ( !confirmLeaveEdits() )
          return;
+      askForRomFolder( this, FRootPath );
       QVector<SystemEntry> systems = scanSystems( FRootPath );
       applySystemMap( systems );
       Frm_Share( this ).Execute( systems );
