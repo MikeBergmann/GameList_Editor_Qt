@@ -70,6 +70,8 @@ the picture types to download. <b>Save infos</b>, <b>Save picture</b> and <b>Sav
 write what is set to <i>Yes</i>.</li>
 <li>If the service does not know the ROM you can pick the closest game or search by name. Each
 search counts against your ScreenScraper quota.</li>
+<li>Tap the source to switch to <b>LaunchBox</b>. It works offline once <b>Refresh LaunchBox DB</b>
+has downloaded its database (several hundred MB), and gives no video.</li>
 <li>Scrape is off while the game has unsaved changes or its ROM is missing.</li>
 </ul>
 
@@ -79,8 +81,20 @@ search counts against your ScreenScraper quota.</li>
 <li><b>L1 / R1</b> move to the previous or next game in the editor, and scroll this page.</li>
 </ul>
 
+<h3>Network sync</h3>
+<ul>
+<li><b>Network</b> on the systems page copies games, pictures and videos between two devices.
+On the one that has them press <b>Send: share this library</b>. On the other open the folder to
+fill, pick the device from the list or type its address and port, enter the pairing code and press
+<b>Receive</b>.</li>
+<li>You see what would change before anything is written. Games only on the receiving device are
+kept, and so is what the sender leaves empty.</li>
+<li>Close EmulationStation or LaunchBox on both devices first. Nothing is encrypted, so use a
+network you trust.</li>
+</ul>
+
 <h3>Not on Android yet</h3>
-<p>Editing several games at once, deleting games, linking and renaming media, syncing to another
-folder and the LaunchBox scraper are in the desktop version.</p>
+<p>Editing several games at once, the advanced name editor and syncing to another folder on the same
+device are in the desktop version.</p>
 `
 }
