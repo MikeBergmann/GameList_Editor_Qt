@@ -21,6 +21,10 @@ QString launchBoxPlatformDir( const QString& aRoot );
 // is not a LaunchBox file. Stops at the first game, so a big file costs no more.
 std::optional<QString> launchBoxPlatformName( const QString& aFile );
 
+// Gives each LaunchBox system its ROM folder here (romDir), and returns the device folder most
+// of them lie in: the ROM root. Empty when no game tells. Reads every platform file.
+QString setLaunchBoxRomDirs( QVector<SystemEntry>& aSystems );
+
 // Where a path from the device is on this machine; the same path when aMap does not cover it.
 QString mapDevicePath( const PathMap& aMap, const QString& aPath );
 

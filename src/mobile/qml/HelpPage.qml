@@ -31,6 +31,9 @@ Delete orphans, Delete duplicates) first list what they would touch. All is tick
 to skip, then press the button at the top. Deleting only removes games from the gamelist, never
 files. Shrinking overwrites the pictures. Linking and renaming do nothing for ES-DE folders,
 renaming does nothing for LaunchBox.</li>
+<li><b>Link to LaunchBox database</b> (under Actions, LaunchBox folders only) connects games to
+LaunchBox's own database, so that LaunchBox can download logos and other media. Unsure matches are
+not ticked.</li>
 </ul>
 
 <h3>Editing a game</h3>

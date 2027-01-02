@@ -2,10 +2,13 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// The candidates of the action ActionsPage started, all ticked; the apply button writes the ticked ones.
+// The candidates of the action ActionsPage started; the apply button writes the ticked ones.
 Page {
    id: page
    StackView.onActivated: list.forceActiveFocus( Qt.TabFocusReason )
+
+   // The Back key works while busy; a search without its page is pointless.
+   StackView.onRemoved: if ( actions.busy && actions.items.length === 0 ) actions.cancel()
 
    property int picked: 0
 
@@ -15,8 +18,8 @@ Page {
       picks.clear()
       picked = 0
       for ( const row of actions.items ) {
-         picks.append( { label: row.text, usable: row.enabled, ticked: row.enabled } )
-         if ( row.enabled )
+         picks.append( { label: row.text, usable: row.enabled, ticked: row.ticked } )
+         if ( row.ticked )
             ++picked
       }
    }

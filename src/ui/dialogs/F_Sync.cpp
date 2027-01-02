@@ -68,8 +68,8 @@ Frm_Sync::Frm_Sync( QWidget* aParent ) : QDialog( aParent )
 
    QLabel* intro =
       new QLabel( QStringLiteral(
-                     "Stop EmulationStation on the target device before you start: it rewrites its "
-                     "gamelists on exit and would undo this.\nGames only on the target are kept. "
+                     "Stop EmulationStation or LaunchBox on the target device before you start: it "
+                     "rewrites its lists and would undo this.\nGames only on the target are kept. "
                      "Favorites, hidden flags and play counts stay as they are on each device." ),
                   this );
    intro->setWordWrap( true );

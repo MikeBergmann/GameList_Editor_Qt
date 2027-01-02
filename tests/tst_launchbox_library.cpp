@@ -5,7 +5,6 @@
 #include "MediaOps.h"
 #include "QtPrinters.h"
 #include "Snapshot.h"
-#include "Sync.h"
 
 #include <gtest/gtest.h>
 
@@ -445,17 +444,8 @@ TEST_F( LaunchBoxLibrary, AddingRomsSkipsTheVariantsOfAGame )
               QStringList( dir.filePath( QStringLiteral( "roms/gb/New.gb" ) ) ) );
 }
 
-TEST_F( LaunchBoxLibrary, SyncAndSharingSayTheyCannotDoItYet )
+TEST_F( LaunchBoxLibrary, SharingSaysItCannotDoItYet )
 {
-   writeFile( dir.filePath( QStringLiteral( "es/gb/gamelist.xml" ) ), Cst_Gamelist );
-   const QString es = dir.filePath( QStringLiteral( "es" ) );
-
-   for ( const SyncPlan& plan :
-         { planSync( systems(), es ), planSync( scanSystems( es ), root ) } ) {
-      ASSERT_EQ( plan.systems.size(), 1 );
-      EXPECT_TRUE( plan.systems[0].isEmpty() );
-      EXPECT_EQ( plan.systems[0].problems.size(), 1 );
-   }
    EXPECT_FALSE( buildSnapshot( systems().at( 0 ), false, {} ) );
 }
 
@@ -469,6 +459,8 @@ TEST( LaunchBoxFormat, ValuesAreWrittenTheWayLaunchBoxStoresThem )
    EXPECT_TRUE( stored( gfReleaseDate, "june" ).isEmpty() );
    EXPECT_EQ( stored( gfRating, "0.9" ), QStringLiteral( "4.5" ) );
    EXPECT_EQ( stored( gfRating, "0,8" ), QStringLiteral( "4" ) );
+   EXPECT_EQ( stored( gfRating, "14" ), QStringLiteral( "3.5" ) ) << "a raw 0 to 20 note";
+   EXPECT_EQ( stored( gfRating, "1" ), QStringLiteral( "5" ) );
    EXPECT_EQ( stored( gfRating, "" ), QStringLiteral( "0" ) );
    EXPECT_EQ( stored( gfPlayers, "1-4" ), QStringLiteral( "4" ) ) << "only the maximum has a place";
    EXPECT_EQ( stored( gfPlayers, "" ), QStringLiteral( "0" ) );

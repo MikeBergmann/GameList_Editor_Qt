@@ -5,6 +5,8 @@
 #include "F_LinkMedia.h"
 #include "F_Sync.h"
 #include "Gamelist.h"
+#include "LaunchBoxLibrary.h"
+#include "LaunchBoxLink.h"
 #include "MediaOps.h"
 #include "PathUtil.h"
 #include "ShareClient.h"
@@ -23,6 +25,7 @@
 #include <QMessageBox>
 #include <QMutex>
 #include <QProgressDialog>
+#include <QPushButton>
 #include <QThread>
 #include <QTimer>
 
@@ -179,6 +182,50 @@ ViewUpdate shrinkLargeImages( QWidget* aParent, Gamelist& aGamelist )
    return ViewUpdate::Refresh;
 }
 
+ViewUpdate linkToDatabase( QWidget* aParent, Gamelist& aGamelist )
+{
+   const QString title = QStringLiteral( "GameList Editor Qt" );
+   const Result<DatabaseSearch> search = databaseSearch( aGamelist );
+   if ( !search ) {
+      QMessageBox::information( aParent, title, search.error() );
+      return ViewUpdate::None;
+   }
+
+   const int total = static_cast<int>( search.value().games.size() );
+   bool canceled = false;
+   Result<DatabaseLinks> found = DatabaseLinks();
+   runWorker( aParent, QStringLiteral( "Searching the LaunchBox database" ), 0,
+              [&]( const SyncProgress& aProgress ) {
+                 found = findDatabaseLinks( search.value(), [&]( int aDone ) {
+                    canceled = !aProgress(
+                       QStringLiteral( "Game %1 of %2" ).arg( aDone + 1 ).arg( total ) );
+                    return !canceled;
+                 } );
+              } );
+   if ( canceled )
+      return ViewUpdate::None;
+   if ( !found ) {
+      QMessageBox::warning( aParent, title, found.error() );
+      return ViewUpdate::None;
+   }
+   if ( found.value().links.isEmpty() ) {
+      QMessageBox::information( aParent, title, databaseLinkNothing( found.value() ) );
+      return ViewUpdate::None;
+   }
+
+   const QVector<DatabaseLink> chosen = Frm_LinkMedia( aParent ).ExecuteDatabase( found.value() );
+   if ( chosen.isEmpty() )
+      return ViewUpdate::None;
+   const Result<int> linked = setDatabaseLinks( aGamelist, chosen );
+   if ( !linked ) {
+      QMessageBox::warning( aParent, title, linked.error() );
+      return ViewUpdate::None;
+   }
+   QMessageBox::information( aParent, title,
+                             QStringLiteral( "%1 game(s) linked." ).arg( linked.value() ) );
+   return ViewUpdate::Refresh;
+}
+
 std::optional<SystemKind> chooseSystemKind( QWidget* aParent, const SystemEntry& aSystem )
 {
    // The mapping is only consulted for folders the tables do not know, so for a
@@ -307,6 +354,40 @@ void showSyncReport( QWidget* aParent, const SyncReport& aReport )
    box.exec();
 }
 
+// A LaunchBox library names its ROMs by the device's paths. Asks where that folder is here,
+// unless it is known or the library is not LaunchBox.
+void askForRomFolder( QWidget* aParent, const QString& aRoot )
+{
+   QVector<SystemEntry> systems = scanSystems( aRoot );
+   applySystemMap( systems );
+   const QString device = setLaunchBoxRomDirs( systems );
+   if ( device.isEmpty() )
+      return;
+   const QString here = mapDevicePath( systems.first().romMap, device + QLatin1Char( '/' ) );
+   if ( QDir( here ).exists() )
+      return;
+
+   QMessageBox box( QMessageBox::Question, QStringLiteral( "GameList Editor Qt" ),
+                    QStringLiteral( "The LaunchBox library in %1 has its ROMs in\n%2\non the "
+                                    "device. Where is that folder here?\n\nWithout it no ROMs are "
+                                    "copied and no games are added." )
+                       .arg( QDir::toNativeSeparators( aRoot ), device ),
+                    QMessageBox::NoButton, aParent );
+   const QPushButton* choose =
+      box.addButton( QStringLiteral( "Choose folder..." ), QMessageBox::AcceptRole );
+   box.addButton( QStringLiteral( "Continue without" ), QMessageBox::RejectRole );
+   box.exec();
+   if ( box.clickedButton() != choose )
+      return;
+
+   const QString local =
+      QFileDialog::getExistingDirectory( aParent,
+                                         QStringLiteral( "ROM folder of the LaunchBox library" ),
+                                         aRoot );
+   if ( !local.isEmpty() )
+      setPathMapping( aRoot, { device, local } );
+}
+
 }  // namespace
 
 void syncToOtherFolder( QWidget* aParent, const QString& aMasterRoot )
@@ -323,6 +404,9 @@ void syncToOtherFolder( QWidget* aParent, const QString& aMasterRoot )
                             QStringLiteral( "That is the folder you are syncing from." ) );
       return;
    }
+
+   askForRomFolder( aParent, aMasterRoot );
+   askForRomFolder( aParent, targetRoot );
 
    QVector<SystemEntry> master = scanSystems( aMasterRoot );
    applySystemMap( master );
@@ -420,6 +504,8 @@ QString pullFromOtherInstance( QWidget* aParent, const QString& aOpenRoot )
                                               QDir::homePath() );
    if ( targetRoot.isEmpty() )
       return {};
+
+   askForRomFolder( aParent, targetRoot );
 
    const ShareClient client( connectDialog.host(), connectDialog.port(), connectDialog.code() );
    RemotePlan prepared;

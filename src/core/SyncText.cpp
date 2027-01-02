@@ -61,7 +61,7 @@ QString syncSystemName( const SystemPlan& aSystem )
 {
    const QString source = aSystem.pair.source.folderName;
    const QString target = aSystem.pair.target.folderName;
-   return source == target
+   return source == target || target.isEmpty()
              ? source
              : QStringLiteral( "%1 %2 %3" ).arg( source, QString( QChar( 0x2192 ) ), target );
 }
@@ -92,7 +92,9 @@ QString syncDetails( const SystemPlan& aSystem )
          .arg( syncSystemName( aSystem ), aSystem.pair.target.gamelistPath,
                aSystem.createTarget ? QStringLiteral( " (will be created)" ) : QString(),
                aSystem.copyRoms ? QStringLiteral( "copied" )
-                                : QStringLiteral( "not copied: the ROM folder is shared" ) );
+               : aSystem.targetRomDir.isEmpty()
+                  ? QStringLiteral( "not copied: the ROM folder is not reachable here" )
+                  : QStringLiteral( "not copied: the ROM folder is shared" ) );
    text += section( QStringLiteral( "New games" ), added );
    text += section( QStringLiteral( "Updated games" ), updated );
    text += QStringLiteral( "\nUnchanged: %1\n" ).arg( aSystem.unchanged );

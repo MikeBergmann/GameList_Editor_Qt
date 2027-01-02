@@ -16,6 +16,7 @@ Page {
       { label: "Delete orphans", hint: "Remove games whose ROM is missing from the gamelist" },
       { label: "Delete duplicates", hint: "Remove games that list a ROM twice" },
       { label: "Clean up backups", hint: "Delete old gamelist backups, keeping the newest few" },
+      { label: "Link to LaunchBox database", hint: "LaunchBox libraries only: lets LaunchBox download more media, such as logos" },
       { label: "Export games list", hint: "Write the names now shown to a .txt file in the system folder" }
    ]
 
@@ -25,7 +26,7 @@ Page {
       if ( !actions.find( aAction, aValue ) ) {
          notice.message = actions.error
          notice.open()
-      } else if ( actions.items.length === 0 && actions.choiceLabel === "" ) {
+      } else if ( !actions.busy && actions.items.length === 0 && actions.choiceLabel === "" ) {
          notice.message = actions.emptyText
          notice.open()
       } else {
@@ -122,7 +123,7 @@ Page {
                sizeDlg.open()
             } else if ( index === 6 ) {
                keepDlg.open()
-            } else if ( index === 7 ) {
+            } else if ( index === 8 ) {
                actions.exportList()
                notice.message = actions.error !== "" ? actions.error : actions.report
                notice.open()

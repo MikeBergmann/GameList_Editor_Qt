@@ -132,6 +132,7 @@ configure_file( src/scraper/DevCredentials.h.in generated/DevCredentials.h @ONLY
 add_library( gle_scraper STATIC
    src/scraper/LaunchBoxDb.cpp
    src/scraper/LaunchBoxDump.cpp
+   src/scraper/LaunchBoxLink.cpp
    src/scraper/NetUtil.cpp
    src/scraper/Scraper.cpp
    src/scraper/ShareClient.cpp
@@ -211,6 +212,8 @@ add_executable( tests
    tests/tst_scrapepanel.cpp
    tests/tst_shareserver.cpp
    tests/tst_launchbox_library.cpp
+   tests/tst_launchbox_link.cpp
+   tests/tst_launchbox_sync.cpp
    tests/tst_snapshot.cpp
    tests/tst_sync.cpp
    tests/tst_systems.cpp

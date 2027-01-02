@@ -1139,6 +1139,45 @@ TEST( ScrapeController, LaunchBoxStoresItsDatabaseIdOnlyInALaunchBoxLibrary )
    EXPECT_EQ( fixture.library.gamelist()->at( 0 ).databaseId, QStringLiteral( "1" ) );
 }
 
+TEST( ActionsController, LinksLaunchBoxGamesToTheDatabaseOnAWorker )
+{
+   MobileFixture fixture;
+   ActionsController actions( &fixture.library, &fixture.games );
+   EXPECT_FALSE( actions.find( ActionsController::LinkDatabase ) )
+      << "a gamelist.xml has no field for the link";
+   EXPECT_FALSE( actions.error().isEmpty() );
+
+   const QString name = QStringLiteral( "/Super Nintendo Entertainment System.xml" );
+   writeFile( fixture.path( "LaunchBox/Metadata" ) + name, Cst_LbMetadata );
+   writeFile( fixture.path( "LaunchBox/Data/Platforms" ) + name,
+              "<LaunchBox><Platform><Name>Super Nintendo Entertainment System</Name></Platform>"
+              "<Game><Title>Sonic the Hedgehog</Title><ApplicationPath>/r/a.zip</ApplicationPath>"
+              "</Game><Game><Title>Sonic Spinbal</Title><ApplicationPath>/r/b.zip"
+              "</ApplicationPath></Game></LaunchBox>" );
+   ASSERT_TRUE( fixture.library.openRoot( fixture.path( "LaunchBox" ) ) );
+   ASSERT_TRUE( fixture.library.selectSystem( 0 ) );
+
+   int finished = 0;
+   QObject::connect( &actions, &ActionsController::finished,
+                     [&]( bool aOk ) { finished += aOk ? 1 : 100; } );
+   ASSERT_TRUE( actions.find( ActionsController::LinkDatabase ) ) << actions.error().toStdString();
+   EXPECT_TRUE( actions.isBusy() );
+   waitFor( [&] { return !actions.isBusy(); } );
+
+   ASSERT_EQ( actions.items().size(), 2 ) << actions.error().toStdString();
+   const auto ticked = [&]( int aRow ) {
+      return actions.items().at( aRow ).toMap().value( QStringLiteral( "ticked" ) ).toBool();
+   };
+   EXPECT_TRUE( ticked( 0 ) );
+   EXPECT_FALSE( ticked( 1 ) ) << "a similar title needs the user's tick";
+   EXPECT_EQ( finished, 0 ) << "the page would close before the review";
+
+   actions.apply( { 0 } );
+   EXPECT_EQ( finished, 1 ) << actions.error().toStdString();
+   EXPECT_EQ( fixture.library.gamelist()->at( 0 ).databaseId, QStringLiteral( "1" ) );
+   EXPECT_TRUE( fixture.library.gamelist()->at( 1 ).databaseId.isEmpty() );
+}
+
 TEST( ScrapeController, LaunchBoxNeedsTheDumpAndAPlatform )
 {
    LaunchBoxFixture fixture;

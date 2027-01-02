@@ -72,7 +72,7 @@ void Frm_LinkMedia::fill( const QVector<Row>& aRows )
       item->setData( Qt::UserRole, row );
       if ( aRows.at( row ).enabled ) {
          item->setFlags( item->flags() | Qt::ItemIsUserCheckable );
-         item->setCheckState( Qt::Checked );
+         item->setCheckState( aRows.at( row ).ticked ? Qt::Checked : Qt::Unchecked );
       } else {
          item->setFlags( item->flags() & ~( Qt::ItemIsEnabled | Qt::ItemIsSelectable ) );
          item->setCheckState( Qt::Unchecked );
@@ -128,6 +128,19 @@ QVector<OversizedImage> Frm_LinkMedia::ExecuteShrink( const Gamelist& aGamelist,
                                                     QLocale::DataSizeTraditionalFormat ) ),
                  rows ) )
       chosen.append( aCandidates.at( row ) );
+   return chosen;
+}
+
+QVector<DatabaseLink> Frm_LinkMedia::ExecuteDatabase( const DatabaseLinks& aFound )
+{
+   QVector<Row> rows;
+   for ( const DatabaseLink& link : aFound.links )
+      rows.append( { link.text, true, link.sure } );
+
+   QVector<DatabaseLink> chosen;
+   for ( const int row : review( QStringLiteral( "Link to LaunchBox database" ),
+                                 databaseLinkIntro( aFound.notFound ), rows ) )
+      chosen.append( aFound.links.at( row ) );
    return chosen;
 }
 

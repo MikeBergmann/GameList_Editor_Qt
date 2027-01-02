@@ -36,7 +36,9 @@ const char* const Cst_HelpHtml =
    "<p><b>LaunchBox for Android:</b> choose the LaunchBox folder (the one with <code>Data</code> "
    "and <code>Images</code>). The title bar then reads LaunchBox. <b>Close LaunchBox before you "
    "edit:</b> end it in the system settings, leaving the app is not enough. It has no Kid Game "
-   "field. Sync does not work with it yet, and LaunchBox for Windows is not supported.</p>"
+   "field. Sharing it on the network does not work yet, and LaunchBox for Windows is not "
+   "supported. <b>Actions, System, Link to LaunchBox database</b> connects games to LaunchBox's "
+   "own database, so that LaunchBox can download logos and other media.</p>"
 
    "<h3><a name=\"editing\">Editing games</a></h3>"
    "<ul>"
@@ -95,7 +97,7 @@ const char* const Cst_HelpHtml =
 
    "<h3><a name=\"sync\">Sync to other folder</a></h3>"
    "<p><b>Actions, Sync to other folder</b> copies the open folder (the master) into another "
-   "one, ES-DE or not, in either direction. Systems pair by folder name, else by type. You "
+   "one, ES-DE, LaunchBox or neither, in either direction. Systems pair by folder name, else by type. You "
    "review what changes first.</p>"
    "<ul>"
    "<li><b>Copied:</b> the ROMs (when the target's ROM folder is another folder), name, genre, "
@@ -107,7 +109,11 @@ const char* const Cst_HelpHtml =
    "(ScummVM, PS3), and videos ES-DE cannot play.</li>"
    "<li><b>Not synced:</b> screenshots and other media types. ES-DE reads only jpg, png and "
    "webp covers, so others become PNG.</li>"
-   "<li>Stop EmulationStation on the target first. A phone over MTP is not a folder on "
+   "<li><b>LaunchBox:</b> the first time you are asked where the device's ROM folder is on this "
+   "computer. Several systems may share one LaunchBox platform (mame and fba are both Arcade): "
+   "only one of them is synced. Regions are not synced between LaunchBox and the others, and "
+   "other versions of a game never are.</li>"
+   "<li>Stop EmulationStation or LaunchBox on the target first. A phone over MTP is not a folder on "
    "Windows: use a card reader or a share.</li>"
    "</ul>"
 
